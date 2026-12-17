@@ -47,6 +47,10 @@ NAME_MAX = 24
 # 20 tasks = 7 picture comparisons + 13 of the original challenges (boss included, vote when 3+ people).
 # Every question type still comes up each round; the bank itself is unchanged.
 PICTURE_MIX = {'belong': 1, 'older': 1, 'compare': 1, 'price': 2, 'which': 1, 'photo': 1}
+# "منو داش عرض؟ / Who doesn't belong?" (type 'spot', SPOT_BANK below): one painted picture, tap what doesn't
+# belong in it. Pinned as task SPOT_AT + 1 (task 5) of every round while it's being tested. It takes one of the
+# two price questions' slots, so every other type still comes up. SPOT_AT = None takes it out of the round.
+SPOT_AT = 4
 # "Tap the tiger" (type 'animal') is out of the rotation: too obvious. Its pictures stay in the studio.
 # 'wrongword' (tap the incorrect word) and 'iq' (visual reasoning) come up once a round each; the lonely sock
 # moved to EXTRA_POOL to make room (it still comes up in some rounds, just not every one).
@@ -67,7 +71,7 @@ BOT_NAMES = ['نورة', 'سارة', 'فهد', 'دانة', 'عبدالله', 'ش
 BOT_SECONDS = {'price': 4.0, 'alphabet': 2.2, 'odd': 2.4, 'stroop': 2.2, 'geo': 2.6, 'sock': 3.4, 'memory': 7.0,
                'word': 7.5, 'vote': 2.0, 'boss': 5.5, 'shadow': 3.0, 'tile': 3.0, 'avoid': 2.3,
                'belong': 3.8, 'older': 3.4, 'compare': 3.0, 'which': 3.4, 'animal': 2.2, 'photo': 4.5,
-               'wrongword': 4.2, 'iq': 5.5}
+               'wrongword': 4.2, 'iq': 5.5, 'spot': 3.2}
 BOT_WRONG = 0.12
 
 # Catch-up gamble (EXPERIMENTAL, OFF by default). When the leader reaches GAMBLE_AT tasks, every person at least
@@ -456,7 +460,7 @@ def signature(t):
             'word': ('variant', 'first', 'last', 'letter'), 'vote': ('question',), 'boss': ('faces',),
             'shadow': ('cells',), 'tile': ('pic',), 'avoid': ('rule', 'target', 'items'),
             'belong': ('qid',), 'older': ('qid',), 'compare': ('qid',), 'which': ('qid',), 'animal': ('options',), 'photo': ('qid',),
-            'wrongword': ('qid',), 'iq': ('qid',)}[t['type']]
+            'wrongword': ('qid',), 'iq': ('qid',), 'spot': ('qid',)}[t['type']]
     return repr((t['type'],) + tuple(repr(t.get(k)) for k in keys))
 
 
@@ -539,6 +543,32 @@ PHOTO_BANK = [
 PHOTO_BANK.extend(LANDMARK_BANK)
 
 
+# ------------------------------------------------------------------ spot the outsider (منو داش عرض؟)
+# A picture (frontend/public/clock-race/spot/<pic>.webp) with its tap zones: [left, top, width, height] as
+# fractions of the picture. The first zone is the one that doesn't belong. Taps outside every zone do nothing.
+SPOT_BANK = [
+    dict(id='spot_gallery', pic='gallery', ar='منو داش عرض؟', en='Who doesn’t belong?',
+         zones=[[0.323, 0.4944, 0.3517, 0.4354],    # the smiling one in the middle: the outsider
+                [0.126, 0.0574, 0.3429, 0.386],     # Mona Lisa
+                [0.547, 0.0638, 0.3301, 0.3684],    # Girl with a Pearl Earring
+                [0.0144, 0.5072, 0.2871, 0.3796],   # the lady with flowers
+                [0.6994, 0.5104, 0.2895, 0.3716]]),  # Rembrandt
+]
+
+
+def gen_spot(rng, used=(), seen=()):
+    """One spot-the-outsider picture, never twice in a round, preferring one not seen lately."""
+    pool = [q for q in SPOT_BANK if q['id'] not in used] or SPOT_BANK
+    last = {qid: i for i, qid in enumerate(seen)}
+    oldest = min(last.get(q['id'], -1) for q in pool)
+    q = rng.choice([q for q in pool if last.get(q['id'], -1) == oldest])
+    zones = [list(z) for z in q['zones']]
+    right = zones[0]
+    rng.shuffle(zones)
+    return dict(type='spot', qid=q['id'], pic=q['pic'], ar=q['ar'], en=q['en'], zones=zones,
+                answer=zones.index(right))
+
+
 def gen_photo(rng, used=(), seen=()):
     """One photo question, never twice in a round, preferring ones not seen lately."""
     # The older Big Ben question and the landmark variant depict the same place.
@@ -592,7 +622,8 @@ def gen_alphabet(rng, lang):
 
 
 NEW_GENS = {'alphabet': gen_alphabet, 'animal': gen_animal, 'avoid': gen_avoid, 'shadow': gen_shadow, 'tile': gen_tile}
-ANSWER_KINDS = ('price', 'alphabet', 'stroop', 'geo', 'sock', 'shadow', 'tile', 'animal', 'photo', 'wrongword', 'iq') + K.KINDS
+ANSWER_KINDS = ('price', 'alphabet', 'stroop', 'geo', 'sock', 'shadow', 'tile', 'animal', 'photo', 'wrongword', 'iq',
+                'spot') + K.KINDS
 
 SPREAD = 3      # a type never comes back within 3 tasks
 OPENING = 5     # the first five tasks are five different challenges
@@ -607,16 +638,20 @@ def plan_types(rng, vote=True):
     mix.update(PICTURE_MIX)
     for k in RETIRED_TYPES:
         mix.pop(k, None)
-    room = (TASKS - 1 - (1 if vote else 0)) - sum(mix.values())
+    fixed = {BOSS_AT: 'boss'}
+    if vote:
+        fixed[VOTE_AT] = 'vote'
+    if SPOT_AT is not None and SPOT_BANK:
+        assert SPOT_AT not in fixed, 'the picture puzzle needs a slot of its own'
+        fixed[SPOT_AT] = 'spot'
+        mix['price'] -= 1  # the picture puzzle takes one of the two price questions' slots
+    room = (TASKS - len(fixed)) - sum(mix.values())
     assert room >= 1, 'the mixes leave no slot for Word Rush'
     words = rng.choice([1, min(2, room)])
     mix['word'] = words
     extra = room - words
     for k in rng.sample(EXTRA_POOL, extra):
         mix[k] = mix.get(k, 0) + 1
-    fixed = {BOSS_AT: 'boss'}
-    if vote:
-        fixed[VOTE_AT] = 'vote'
     while True:
         left, types, ok = dict(mix), [], True
         for i in range(TASKS):
@@ -681,6 +716,8 @@ def gen_round(roster, lang='ar', avoid_question=None, rng=None, avoid=(), seen_q
                 t = gen_picture(rng, kind, {x.get('qid') for x in tasks}, seen_q)
             elif kind == 'photo':
                 t = gen_photo(rng, {x.get('qid') for x in tasks if x['type'] == 'photo'}, seen_q)
+            elif kind == 'spot':
+                t = gen_spot(rng, {x.get('qid') for x in tasks}, seen_q)
             elif kind == 'avoid':
                 t = gen_avoid(rng, lang, ['color', 'shape'][sum(x['type'] == 'avoid' for x in tasks) % 2])
             elif kind == 'wrongword':

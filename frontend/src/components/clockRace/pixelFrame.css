@@ -85,6 +85,8 @@
 /* missing-piece puzzle: the picture box stays exactly the same size; the frame is added around it */
 .cr-app .cr-tile-pic.px-frame{box-sizing:content-box;box-shadow:none;overflow:visible;margin-right:var(--pixel-frame-shadow-x)}
 .cr-app .cr-tile-pic .px-frame-body img{width:100%;height:100%}
+.cr-app .cr-spot-pic.px-frame{box-sizing:content-box;box-shadow:none;overflow:visible;margin-right:var(--pixel-frame-shadow-x)}
+.cr-app .cr-spot-pic .px-frame-body img{width:100%;height:100%}
 .cr-app .cr-tile-opts{padding:0 var(--pixel-frame-shadow-x) var(--pixel-frame-shadow-y) 0}
 .cr-app .cr-tile-card.px-frame{overflow:visible;box-shadow:none;cursor:pointer}
 .cr-app .cr-tile-card .px-frame-body img{width:100%;height:100%}

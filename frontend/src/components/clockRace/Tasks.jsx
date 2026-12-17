@@ -4,7 +4,7 @@ import Sock from './Sock';
 import {PLAYER_COLORS} from './Dials';
 import {GEO, STROOP} from './content';
 import {GEO_SHAPES} from './geoShapes';
-import {Shadow, MissingTile, DontTap} from './NewTasks';
+import {Shadow, MissingTile, DontTap, SpotTask} from './NewTasks';
 import {PictureQuiz, FramedPic} from './PictureTasks';
 import {frameVariant} from './frames';
 import {photoUrl, priceUrl} from './assetUrls';
@@ -189,4 +189,4 @@ export const TASK_VIEWS = {price: PriceQuiz, alphabet: Alphabet, odd: OddFace, s
   vote: FriendVote, word: WordRush, boss: FinalBoss,
   shadow: Shadow, tile: MissingTile, avoid: DontTap,
   belong: PictureQuiz, older: PictureQuiz, compare: PictureQuiz, which: PictureQuiz, animal: PictureQuiz, photo: PhotoTask,
-  wrongword: WrongWord, iq: IqPuzzle};
+  wrongword: WrongWord, iq: IqPuzzle, spot: SpotTask};

@@ -1,7 +1,7 @@
 import React from 'react';
 import {frameVariant} from './frames';
 import {PixelFrame} from './PixelFrame';
-import {tileUrls} from './assetUrls';
+import {spotUrl, tileUrls} from './assetUrls';
 import {tap} from './tap';
 
 // v4 challenges: shadow match and missing tile. The shadow is drawn
@@ -57,6 +57,19 @@ export function MissingTile({task, onPick, index = 0}) {
         <img src={pieceUrl} alt="" draggable="false" style={{transform: pieceLook(o)}}/>
       </PixelFrame>)}
     </div>
+  </div>;
+}
+
+// ------------------------------------------------------------------ منو داش عرض؟ one picture, tap what doesn't belong in it
+// The server sends the picture (public/clock-race/spot/<pic>.webp) and its tap zones as [left, top, width, height]
+// fractions of the picture. Each zone is an invisible button over the picture; a tap outside every zone does nothing.
+export function SpotTask({task, onPick, index = 0}) {
+  return <div className="cr-spot">
+    <PixelFrame as="div" className="cr-spot-pic" variant={frameVariant(index, 0)}>
+      <img src={spotUrl(task.pic)} alt="" draggable="false"/>
+      {(task.zones || []).map(([x, y, w, h], i) => <button key={i} type="button" className="cr-spot-zone" aria-label={`${i + 1}`}
+        style={{left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`}} {...tap(() => onPick(i))}/>)}
+    </PixelFrame>
   </div>;
 }
 

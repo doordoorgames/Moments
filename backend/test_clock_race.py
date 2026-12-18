@@ -26,12 +26,8 @@ def test_round_shape(seed):
         assert kinds[10] == 'vote' and kinds.count('vote') == 1
     else:
         assert 'vote' not in kinds                                  # the friend question needs 3+ people
-    assert sum(kinds.count(k) for k in ('belong', 'older', 'compare', 'which', 'price', 'photo', 'spot')) == 7
-    if E.SPOT_AT is not None:                                       # منو داش عرض؟ pinned as task 5, in a price slot
-        assert kinds[E.SPOT_AT] == 'spot' and kinds.count('spot') == 1
-        assert kinds.count('price') == 1
-    else:
-        assert 'spot' not in kinds and kinds.count('price') == 2
+    assert sum(kinds.count(k) for k in ('belong', 'older', 'compare', 'which', 'price', 'photo')) == 7
+    assert kinds.count('price') == 2
     assert kinds.count('alphabet') == 1
     assert kinds.count('word') in (1, 2)
     assert 'animal' not in kinds                                    # "tap the tiger" is retired
@@ -49,20 +45,6 @@ def test_round_shape(seed):
     assert len({E.signature(t) for t in tasks}) == 20
 
 
-def test_spot_picture_puzzle():
-    """منو داش عرض؟: the outsider's zone is the answer wherever the shuffle puts it; other zones are wrong."""
-    rng = random.Random(5)
-    answers = Counter()
-    for _ in range(100):
-        t = E.gen_spot(rng)
-        assert t['zones'][t['answer']] == E.SPOT_BANK[0]['zones'][0]
-        assert all(0 <= z[0] and z[0] + z[2] <= 1 and 0 <= z[1] and z[1] + z[3] <= 1 for z in t['zones'])
-        assert E.correct(t, t['answer'], [])[0]
-        assert not E.correct(t, (t['answer'] + 1) % len(t['zones']), [])[0]
-        answers[t['answer']] += 1
-    assert len(answers) > 1
-
-
 def test_no_swap_generator_left():
     assert not hasattr(E, 'gen_swap')
 
@@ -78,8 +60,7 @@ def test_picture_answers_move_around_and_bank_rotates():
     assert set(spots) == {0, 1, 2, 3}
     seen = []
     for _ in range(6):
-        seen += [t['qid'] for t in E.gen_round(roster(1), rng=rng, seen_q=seen[-90:])
-                 if t.get('qid') and t['type'] not in ('photo', 'spot')]  # the pinned picture puzzle repeats by design
+        seen += [t['qid'] for t in E.gen_round(roster(1), rng=rng, seen_q=seen[-90:]) if t.get('qid') and t['type'] != 'photo']
     assert len(set(seen[:24])) == 24                                # four rounds (6 a round) without a repeat
 
 
@@ -87,8 +68,7 @@ def test_price_bank_rotates_and_scores_totals():
     assert len(E.PRICE_BANK) == 15
     seen = []
     rng = random.Random(41)
-    per_round = 1 if E.SPOT_AT is not None else 2  # the pinned picture puzzle takes one of the two price slots
-    for _ in range(-(-15 // per_round)):  # all fifteen without a repeat (8 rounds at two a round, 15 at one)
+    for _ in range(8):  # two a round: all fifteen within eight rounds
         for task in E.gen_round(roster(3), rng=rng, seen_q=seen):
             if task['type'] != 'price':
                 continue
@@ -334,7 +314,7 @@ def wrong_value(t):
             'word': 'zzzzz', 'vote': 'stranger', 'boss': -1,
             'shadow': -1, 'tile': -1, 'avoid': -1,
             'belong': -1, 'older': -1, 'compare': -1, 'which': -1, 'animal': -1, 'photo': -1,
-            'wrongword': -1, 'iq': -1, 'spot': -1}[t['type']]
+            'wrongword': -1, 'iq': -1}[t['type']]
 
 
 def walk(g, pid, now, right=True):

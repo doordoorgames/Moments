@@ -6,7 +6,7 @@
 // - At most MAX_ACTIVE downloads at once, so slow connections aren't swamped.
 // - Every picture is fetched once and the decoded Image is kept, so the <img> on screen reuses it.
 // - When the player moves on, pictures that are no longer wanted and haven't started are dropped.
-import {artUrl, photoUrl, priceUrl, spotUrl, tileUrls} from './assetUrls';
+import {artUrl, photoUrl, priceUrl, tileUrls} from './assetUrls';
 const MAX_ACTIVE = 3;
 const LOOKAHEAD = 3;
 
@@ -18,7 +18,6 @@ let active = 0;
 export function taskImages(task) {
   if (!task) return [];
   if (task.type === 'photo' && task.pic) return [photoUrl(task.pic)];
-  if (task.type === 'spot' && task.pic) return [spotUrl(task.pic)];
   if (task.type === 'price') return task.options.map(priceUrl);
   if (task.type === 'tile' && (task.pic || task.img)) return tileUrls(task);
   if (Array.isArray(task.options)) {

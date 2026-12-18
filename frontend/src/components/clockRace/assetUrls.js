@@ -8,7 +8,6 @@ const isUrl = v => typeof v === 'string' && (/^https?:\/\//.test(v) || v.startsW
 
 export const artUrl = k => (isUrl(k) ? absolute(k) : ART[k] ? `${ART_BASE}${ART[k]}` : null);
 export const photoUrl = pic => (isUrl(pic) ? absolute(pic) : `/clock-race/photos/${pic}.webp`);
-export const spotUrl = pic => (isUrl(pic) ? absolute(pic) : `/clock-race/spot/${pic}.webp`);
 export const priceUrl = o => (o.img ? absolute(o.img) : `${ART_BASE}prices/${o.key}.webp`);
 export const tileUrls = task => (task.img
   ? [absolute(task.img), absolute(task.piece)]

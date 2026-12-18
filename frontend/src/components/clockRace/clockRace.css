@@ -324,14 +324,6 @@
 .cr-tile-card{aspect-ratio:1;padding:0;border:0;background:none;box-shadow:var(--shadow);overflow:hidden}
 .cr-tile-card img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
 .cr-tile-card:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
-/* منو داش عرض؟ one picture with invisible tap zones (SpotTask in NewTasks.jsx): as big as the question area allows
-   (--cr-avail less the prompt, like the shadow match), never wider than the screen. Sharp corners, no outlines. */
-.cr-spot{--sp-room:calc(var(--cr-avail,var(--cr-avail-fb)) - 96px);display:flex;flex-direction:column;align-items:center;width:100%}
-.cr-spot-pic{position:relative;display:block;aspect-ratio:1;width:clamp(180px,min(calc(100% - 22px),calc(var(--sp-room) - 22px)),560px)}
-.cr-spot-pic img{display:block;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
-.cr-spot-zone{position:absolute;z-index:2;display:block;margin:0;padding:0;border:0;border-radius:0;background:transparent;
-  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.cr-spot-zone:active{background:#FBF5E833}
 
 /* ---------------------------------------------------------------- hearts (three lives) */
 .cr-task-head{gap:8px}

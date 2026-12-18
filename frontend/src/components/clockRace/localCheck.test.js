@@ -26,7 +26,7 @@ test('the race is 20 tasks', () => {
 });
 
 test('picture questions are checked on the phone', () => {
-  for (const type of ['belong', 'older', 'compare', 'which', 'animal', 'spot']) {
+  for (const type of ['belong', 'older', 'compare', 'which', 'animal']) {
     expect(localCheck({type, answer: 1}, 1)).toBe(true);
     expect(localCheck({type, answer: 1}, 0)).toBe(false);
   }

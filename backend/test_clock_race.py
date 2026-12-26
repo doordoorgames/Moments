@@ -7,6 +7,17 @@ import clock_race as E
 import clock_race_data as D
 
 
+def test_hidden_iq_kinds_never_come_up():
+    """The turned-not-mirrored Visual IQ puzzle (HIDDEN_IQ_KINDS) is never drawn; every other kind still is."""
+    rng = random.Random(11)
+    kinds = Counter(E.gen_iq(rng, 'ar')['kind'] for _ in range(400))
+    assert 'rotate' in E.HIDDEN_IQ_KINDS
+    assert not set(kinds) & set(E.HIDDEN_IQ_KINDS)
+    assert set(kinds) == set(E.Q.KINDS) - set(E.HIDDEN_IQ_KINDS)
+    for _ in range(60):  # and never in a whole round either
+        assert not [t for t in E.gen_round(roster(3), rng=rng) if t['type'] == 'iq' and t['kind'] in E.HIDDEN_IQ_KINDS]
+
+
 def roster(n, names=None):
     names = names or [f'P{i}' for i in range(n)]
     return [dict(id=f'id{i}', name=names[i]) for i in range(n)]

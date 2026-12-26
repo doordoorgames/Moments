@@ -53,6 +53,9 @@ PICTURE_MIX = {'belong': 1, 'older': 1, 'compare': 1, 'price': 2, 'which': 1, 'p
 ORDINARY_MIX = {'odd': 1, 'stroop': 1, 'geo': 1, 'memory': 1, 'avoid': 1,
                 'alphabet': 1, 'shadow': 1, 'tile': 1, 'wrongword': 1, 'iq': 1}
 RETIRED_TYPES = ('animal',)
+# Visual IQ kinds hidden from every round; their puzzles stay in the studio. 'rotate' (أي واحد نفس الشكل بعد
+# تدويره؟ / Which is the same shape, only turned?) confused players in testing. Take a kind out of here to bring it back.
+HIDDEN_IQ_KINDS = ('rotate',)
 # Extra-life request: a player out of hearts may ask the others once; the first YES gives both a heart.
 DECIDE_SECONDS = 8.0    # time to choose "ask for a life" or "start over" before the clock resets anyway
 HELP_SECONDS = 10.0     # how long the request stays open on the other phones
@@ -578,7 +581,8 @@ def gen_wrongword(rng, lang, used=(), seen=()):
 
 def gen_iq(rng, lang, used=(), seen=(), kinds_used=()):
     """A visual reasoning puzzle from the studio's bank; a second one in a round is of another kind."""
-    bank = C.iq_bank() or list(Q.builtin().items())
+    shown = lambda items: [x for x in items if x[1]['kind'] not in HIDDEN_IQ_KINDS]
+    bank = shown(C.iq_bank() or []) or shown(Q.builtin().items())
     pool = [x for x in bank if x[0] not in used and x[1]['kind'] not in kinds_used] \
         or [x for x in bank if x[0] not in used] or bank
     qid, d = _fresh_pick(rng, pool, seen)

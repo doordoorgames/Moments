@@ -35,6 +35,7 @@ class Join(BaseModel):
 class Action(BaseModel):
     action: Literal['start', 'replay', 'ready', 'finish', 'lock', 'next', 'tiebreak']
     length: Optional[int] = None
+    level: Optional[str] = Field(default=None, max_length=12)  # easy / medium / hard; the engine checks it
 
 
 class Draw(BaseModel):
@@ -163,9 +164,9 @@ def router(db, query, clock=time.time):
                 if a in ('start', 'replay', 'tiebreak') and p['id'] != g['host']:
                     raise engine.GameError('Only the host can do that.', 'بس المضيف يقدر يسوي هالشي.')
                 if a == 'start':
-                    engine.start(g, now, body.length)
+                    engine.start(g, now, body.length, body.level)
                 elif a == 'replay':
-                    engine.replay(g, now, body.length)
+                    engine.replay(g, now, body.length, body.level)
                 elif a == 'tiebreak':
                     engine.tiebreak(g, p['id'], now)
                 elif a == 'ready':

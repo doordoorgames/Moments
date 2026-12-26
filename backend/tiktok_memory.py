@@ -1,11 +1,12 @@
-"""TikTok Memory engine: words flash for 3 seconds each, you draw them, then you
+"""TikTok Memory engine: words flash one at a time, you draw them, then you
 call them out in order from your own drawings while the room watches.
 
-One player at a time. The host picks the length (9, 12, 15 or 20 words) and the
-language. Each turn:
+One player at a time. The host picks the language, then before Start the length
+(9, 12, 15 or 20 words) and the level: easy, medium or hard (10, 5 or 3 seconds
+a word, LEVELS). Each turn:
 
   ready    whose turn it is; the drawer taps Ready
-  drawing  3-second countdown, then one word every STEP seconds; the drawer's
+  drawing  3-second countdown, then one word every step_of(g) seconds; the drawer's
            phone sends each drawing as its time runs out
   recall   everyone sees the drawer's grid; the drawer says the words out loud
            and the judge marks each one right or wrong
@@ -25,7 +26,8 @@ VERSION = 1
 LANGS = ('en', 'ar')
 LENGTHS = {9: (3, 3), 12: (3, 4), 15: (3, 5), 20: (4, 5)}  # words: (columns, rows)
 DEFAULT_LENGTH = 12
-STEP = 3.0          # seconds per word
+LEVELS = {'easy': 10.0, 'medium': 5.0, 'hard': 3.0}  # seconds per word; the host picks one before Start
+DEFAULT_LEVEL = 'hard'  # rooms made before levels existed, and older phones that send none
 COUNTDOWN = 3.0     # 3-2-1 before the first word
 GRACE = 8.0         # after the last word, how long the drawer's phone has to send drawings
 MAX_PLAYERS = 12
@@ -91,10 +93,21 @@ def check_length(length):
     return length
 
 
+def check_level(level):
+    if level not in LEVELS:
+        raise GameError('Pick easy, medium or hard.', 'اختار سهل أو متوسط أو صعب.')
+    return level
+
+
+def step_of(g):
+    """Seconds per word at this room's level."""
+    return LEVELS.get(g.get('level'), LEVELS[DEFAULT_LEVEL])
+
+
 def new_game(name, lang='en', length=DEFAULT_LENGTH):
     if lang not in LANGS:
         raise GameError('Choose English or Arabic.', 'اختار إنجليزي أو عربي.')
-    g = dict(v=VERSION, lang=lang, status='lobby', length=check_length(length), players=[], host=None,
+    g = dict(v=VERSION, lang=lang, status='lobby', length=check_length(length), level=DEFAULT_LEVEL, players=[], host=None,
              order=[], turn=0, phase=None, words=[], drawings=[], marks=[], draw_at=None,
              scores={}, tb={}, tiebreak=False, tb_round=0, used=[], run=str(uuid.uuid4()), version=0)
     host = add_player(g, name)
@@ -128,20 +141,25 @@ def _begin(g, order, now):
     g['version'] += 1
 
 
-def start(g, now, length=None):
+def _settings(g, length, level):
+    """The host's picks for the next game, both checked before anything changes. None keeps the room's."""
+    length = g['length'] if length is None else check_length(length)
+    level = g.get('level', DEFAULT_LEVEL) if level is None else check_level(level)
+    g.update(length=length, level=level)
+
+
+def start(g, now, length=None, level=None):
     if g['status'] != 'lobby':
         raise GameError('The game has already started.', 'اللعبة بدت خلاص.')
-    if length is not None:
-        g['length'] = check_length(length)
+    _settings(g, length, level)
     g.update(scores={}, tb={}, tiebreak=False, tb_round=0)
     _begin(g, [p['id'] for p in g['players']], now)
 
 
-def replay(g, now, length=None):
+def replay(g, now, length=None, level=None):
     if g['status'] != 'ended':
         raise GameError('Finish this game first.', 'خلصوا اللعبة أول.')
-    if length is not None:
-        g['length'] = check_length(length)
+    _settings(g, length, level)
     g.update(scores={}, tb={}, tiebreak=False, tb_round=0)
     _begin(g, [p['id'] for p in g['players']], now)
 
@@ -171,7 +189,7 @@ def ready(g, pid, now):
 
 
 def draw_end(g):
-    return g['draw_at'] + g['length'] * STEP
+    return g['draw_at'] + g['length'] * step_of(g)
 
 
 def settle(g, now):
@@ -224,8 +242,8 @@ def submit(g, pid, drawings, now):
             continue
         if not 0 <= i < g['length']:
             continue
-        # A word's drawing is only accepted once its two seconds have started.
-        if now < g['draw_at'] + i * STEP - 1:
+        # A word's drawing is only accepted once that word has come up.
+        if now < g['draw_at'] + i * step_of(g) - 1:
             continue
         g['drawings'][i] = clean_strokes(raw)
         changed = True
@@ -346,7 +364,8 @@ def view(g, pid, now):
     cols, rows = LENGTHS[g['length']]
     d, j = drawer(g), judge(g)
     v = dict(status=g['status'], phase=g['phase'], lang=lang_of(g), host=g['host'], me=pid, run=g['run'],
-             version=g['version'], now=now, length=g['length'], cols=cols, rows=rows, step=STEP,
+             version=g['version'], now=now, length=g['length'], cols=cols, rows=rows, step=step_of(g),
+             level=g.get('level', DEFAULT_LEVEL),
              countdown=COUNTDOWN, grace=GRACE,
              players=[dict(id=p['id'], name=p['name']) for p in g['players']],
              order=list(g['order']), turn=g['turn'], drawer=d, judge=j, self_judge=bool(d) and d == j,

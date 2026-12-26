@@ -162,7 +162,7 @@
 .tm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tm-tab{--depth:7px}
 .tm-tab .tm-3d-face{height:46px;font:800 15px/1 var(--body);color:var(--ink)}
-.tm-tab.is-on,.tm-length.is-on,.tm-scores-tab.is-on{--light:#fff7b8;--base:#ffd23f;--base2:#ffa81c;--lip:#b25c08}
+.tm-tab.is-on,.tm-length.is-on,.tm-level.is-on,.tm-scores-tab.is-on{--light:#fff7b8;--base:#ffd23f;--base2:#ffa81c;--lip:#b25c08}
 .tm-field{display:grid;gap:7px}
 .tm-field>span{font:800 12px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--plum)}
 .tm-rtl .tm-field>span{letter-spacing:0;font-size:14px}
@@ -189,6 +189,13 @@
 .tm-length .tm-3d-face{aspect-ratio:1;flex-direction:column;gap:2px}
 .tm-length b{position:relative;font:800 25px/1 'Lilita One',var(--body);font-synthesis:none;color:var(--ink)}
 .tm-length small{position:relative;font:800 11px/1 var(--body);color:var(--plum)}
+/* Easy / Medium / Hard: pills as wide as their words, seconds underneath, yellow when picked (like the lengths) */
+.tm-levels{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 12px}
+.tm-level{--depth:7px}
+.tm-level .tm-3d-face{min-height:56px;padding:6px 18px 8px;flex-direction:column;gap:3px}
+.tm-level b{position:relative;font:800 20px/1 'Lilita One',var(--body);font-synthesis:none;color:var(--ink)}
+.tm-rtl .tm-level b{font-family:'Lalezar',var(--body);font-weight:400;font-size:22px}
+.tm-level small{position:relative;font:800 11px/1 var(--body);color:var(--plum);white-space:nowrap}
 
 /* ---------- turn order ---------- */
 .tm-order{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}

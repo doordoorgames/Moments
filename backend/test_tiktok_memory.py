@@ -160,6 +160,41 @@ def test_tie_below_first_needs_no_tiebreaker():
     assert winner == host['id'] and not tied
 
 
+def test_host_picks_easy_medium_or_hard():
+    g, host = T.new_game('Khaled', 'en', 9)
+    assert T.LEVELS == {'easy': 10.0, 'medium': 5.0, 'hard': 3.0}
+    assert T.view(g, host['id'], 0)['step'] == 3.0  # nothing picked yet: hard, the old pace
+    with pytest.raises(T.GameError) as e:
+        T.start(g, 0, 12, 'extreme')
+    assert 'سهل' in e.value.text('ar') and g['status'] == 'lobby' and g['length'] == 9  # nothing changed
+    T.start(g, 0, 12, 'easy')
+    v = T.view(g, host['id'], 0)
+    assert v['level'] == 'easy' and v['step'] == 10.0 and v['length'] == 12
+    T.ready(g, host['id'], 0)
+    assert T.draw_end(g) == T.COUNTDOWN + 12 * 10.0
+    T.submit(g, host['id'], {'4': scribble()}, T.COUNTDOWN + 4 * 3.0)  # too early for word 5 at 10 s a word
+    assert g['drawings'][4] is None
+    T.submit(g, host['id'], {'4': scribble()}, T.COUNTDOWN + 4 * 10.0)
+    assert g['drawings'][4]
+    assert not T.settle(g, T.COUNTDOWN + 12 * 3.0 + T.GRACE)  # still drawing at the easy pace
+
+
+def test_play_again_keeps_or_changes_the_level():
+    g, host = T.new_game('Solo', 'en', 9)
+    T.start(g, 0, level='medium')
+    end = play_turn(g, 0, 9)
+    T.next_turn(g, host['id'], end)
+    assert g['status'] == 'ended' and T.view(g, host['id'], end)['level'] == 'medium'
+    T.replay(g, end)  # no pick sent: same level
+    assert T.step_of(g) == 5.0
+    end = play_turn(g, end, 9)
+    T.next_turn(g, host['id'], end)
+    T.replay(g, end, level='hard')
+    assert T.step_of(g) == 3.0
+    old = {k: v for k, v in g.items() if k != 'level'}  # a room saved before levels existed
+    assert T.step_of(old) == 3.0 and T.view(old, host['id'], end)['level'] == 'hard'
+
+
 def test_host_can_skip_and_close_drawing():
     g, host = T.new_game('A', 'en', 9)
     b = T.add_player(g, 'B')
@@ -269,3 +304,15 @@ def test_api_full_turn(api):
     s = client.post(f'{base}/{code}/action', json={'action': 'next'}, headers=bearer(host)).json()['state']
     assert s['drawer'] == sara['player_id'] and s['judge'] == host['player_id']
     assert client.get(f'{base}/99999', headers=bearer(host)).status_code == 404
+
+
+def test_api_level(api):
+    client, _, _ = api
+    base = '/api/tiktok-memory/rooms'
+    host = client.post(base, json={'name': 'Khaled', 'lang': 'ar', 'length': 9}).json()
+    code = host['code']
+    assert host['state']['step'] == 3.0
+    r = client.post(f'{base}/{code}/action', json={'action': 'start', 'length': 9, 'level': 'insane'}, headers=bearer(host))
+    assert r.status_code == 400 and 'سهل' in r.json()['detail']
+    s = client.post(f'{base}/{code}/action', json={'action': 'start', 'length': 9, 'level': 'medium'}, headers=bearer(host)).json()['state']
+    assert s['status'] == 'playing' and s['level'] == 'medium' and s['step'] == 5.0

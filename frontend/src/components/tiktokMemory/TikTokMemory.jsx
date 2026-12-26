@@ -10,11 +10,12 @@ import DrawPad from './DrawPad';
 import {GRID_LABEL, TEXT, flavorFor} from './i18n';
 import './tiktokMemory.css';
 
-// TikTok Memory: one player at a time draws a word every 3 seconds while the room watches,
-// then calls the words back in order from their own drawings. The judge marks each one.
+// TikTok Memory: one player at a time draws a word every 10, 5 or 3 seconds (the host's level) while the
+// room watches, then calls the words back in order from their own drawings. The judge marks each one.
 const PATH = '/mini-games/tiktok-memory';
 const ROOM = /^\d{5}$/;
 const LENGTHS = [9, 12, 15, 20];
+const LEVELS = [['easy', 10], ['medium', 5], ['hard', 3]];  // seconds per word, as in the backend's LEVELS
 const key = code => `tiktok-memory-session:${code}`;
 const NAME_KEY = 'tiktok-memory-name';
 const loadSession = code => { try { return JSON.parse(localStorage.getItem(key(code)) || 'null'); } catch { return null; } };
@@ -70,6 +71,7 @@ export default function TikTokMemory({onContinue}) {
   const [notice, setNotice] = useState('');
   const [langNote, setLangNote] = useState(false);
   const [length, setLength] = useState(12);
+  const [level, setLevel] = useState(null);  // the lobby asks every new room; Start waits for a pick
   const [showScores, setShowScores] = useState(false);
   const [cursor, setCursor] = useState(null);
   const [optimistic, setOptimistic] = useState({});
@@ -275,6 +277,14 @@ export default function TikTokMemory({onContinue}) {
     </button>)}
   </div>;
 
+  // Easy / Medium / Hard. Nothing is picked in a new room's lobby; Play again starts from the last game's level.
+  const pickedLevel = level ?? (game && game.status !== 'lobby' ? game.level : null);
+  const levelPicker = <div className="tm-levels" role="group" aria-label={t.level}>
+    {LEVELS.map(([id, s]) => <button type="button" key={id} className={`tm-level tm-3d ${pickedLevel === id ? 'is-on' : ''}`} onPointerDown={buzz} onClick={() => setLevel(id)} aria-pressed={pickedLevel === id}>
+      <span className="tm-3d-face"><b>{t.levels[id]}</b><small>{t.secs(s)}</small></span>
+    </button>)}
+  </div>;
+
   const scoreOf = pid => {
     if (!game) return null;
     if (game.tiebreak) return game.tb?.[pid] ?? null; // a tiebreaker shows only tiebreaker scores
@@ -345,16 +355,18 @@ export default function TikTokMemory({onContinue}) {
     {host ? <>
       <span className="tm-label">{t.length}</span>
       {lengthPicker}
-      <Btn disabled={busy} onClick={() => act('start', {length})}>{t.start} <ArrowRight size={18}/></Btn>
+      <span className="tm-label">{t.level}</span>
+      {levelPicker}
+      <Btn disabled={busy || !pickedLevel} onClick={() => act('start', {length, level: pickedLevel})}>{t.start} <ArrowRight size={18}/></Btn>
     </> : <p className="tm-muted">{t.hostWillStart}</p>}
   </Card>;
 
   const readyScreen = game && <Card className="tm-ready">
     {game.tiebreak && <Kicker>{t.tiebreakRound}</Kicker>}
     <h2 className="tm-title tm-title-sm">{isDrawer ? t.yourTurn : t.turnOf(drawerName)}</h2>
-    <p className="tm-muted">{t.lengthHint(game.length)} · <span dir="ltr">{GRID_LABEL[game.length]}</span></p>
+    <p className="tm-muted">{t.lengthHint(game.length, game.step)} · <span dir="ltr">{GRID_LABEL[game.length]}</span></p>
     {isDrawer ? <>
-      <p className="tm-hint">{t.readyHint}</p>
+      <p className="tm-hint">{t.readyHint(game.step)}</p>
       <Btn className="tm-btn-big" disabled={busy} onClick={() => act('ready')}>{t.ready}</Btn>
     </> : <>
       <p className="tm-hint">{t.watchHint}</p>
@@ -446,7 +458,9 @@ export default function TikTokMemory({onContinue}) {
       {game.tied?.length > 1 && <Btn className="tm-btn-big" disabled={busy} onClick={() => act('tiebreak')}>{t.tiebreak} <ArrowRight size={18}/></Btn>}
       <span className="tm-label">{t.length}</span>
       {lengthPicker}
-      <Btn kind={game.tied?.length > 1 ? 'secondary' : 'primary'} disabled={busy} onClick={() => act('replay', {length})}>{t.again}</Btn>
+      <span className="tm-label">{t.level}</span>
+      {levelPicker}
+      <Btn kind={game.tied?.length > 1 ? 'secondary' : 'primary'} disabled={busy || !pickedLevel} onClick={() => act('replay', {length, level: pickedLevel})}>{t.again}</Btn>
     </> : <p className="tm-muted">{t.waitHost}</p>}
   </Card>;
 

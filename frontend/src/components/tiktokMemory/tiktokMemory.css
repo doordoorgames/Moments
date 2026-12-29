@@ -302,3 +302,41 @@
 @media (prefers-reduced-motion:reduce){
   .tm-sky *,.tm-word,.tm-pad-count b,.tm-cell-stamp,.tm-stamp,.tm-btn,.tm-btn-face::after{animation:none!important}
 }
+
+/* ---------- I Draw, You Guess ---------- */
+.tm-pick{display:grid;gap:7px}
+.tm-pick .tm-muted{text-align:center;font-size:14px}
+.tm-word-line{font-size:clamp(19px,5.6vw,27px)}
+.tm-timer.is-guess i{background:var(--yolk)}
+.tm-guess .tm-pad-box .tm-sketch{position:absolute;inset:0;width:100%;height:100%}
+.tm-guess-form{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.tm-send{--r:50%;--depth:6px;--light:#fff7b8;--base:#ffd23f;--base2:#ffa81c;--lip:#b25c08}
+.tm-send .tm-3d-face{width:54px;height:54px}
+.tm-rtl .tm-send svg{transform:scaleX(-1)}
+.tm-mine{flex:none;list-style:none;padding:0;display:flex;gap:6px;overflow-x:auto}
+.tm-mine li{flex:none;background:var(--paper);border:2px solid var(--ink);padding:4px 9px;font:800 14px/1.2 var(--body)}
+.tm-mine li.is-no{background:var(--ink);color:var(--cream);text-decoration:line-through}
+.tm-got{flex:none;display:grid;gap:3px;text-align:center;background:var(--right);color:#fff;border:3px solid var(--ink);padding:9px 12px;animation:tm-slam .3s cubic-bezier(.2,1.5,.4,1)}
+.tm-got strong{font:400 24px/1.15 var(--display)}
+.tm-got span{font:700 14px/1.3 var(--body)}
+.tm-got.is-none{background:var(--ink);color:var(--cream)}
+.tm-shout{flex:none;text-align:center;background:var(--ink);color:var(--cream);padding:11px;font:800 18px/1.2 var(--body)}
+.tm-decide{max-height:52%;overflow-y:auto}
+.tm-answers{list-style:none;padding:0;display:grid;gap:8px}
+.tm-answers li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:9px;background:#fff;border:2px solid var(--ink);padding:6px 9px}
+.tm-answers li.is-match{background:var(--yolk)}
+.tm-answers small,.tm-answers b{display:block;overflow-wrap:anywhere}
+.tm-answers small{font:700 12px/1.2 var(--body);color:var(--plum)}
+.tm-answers b{font:800 19px/1.2 var(--body)}
+.tm-answers .tm-btn{width:auto;--depth:6px;animation:none}
+.tm-answers .tm-btn-face{min-height:44px;padding:3px 15px 5px}
+.tm-names{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.tm-names .tm-btn{width:auto;max-width:100%;--depth:7px;animation:none}
+.tm-names .tm-btn-face{min-height:52px;padding:4px 20px 6px}
+.tm-decide .tm-nobody{width:auto;justify-self:center;--depth:6px}
+.tm-nobody .tm-btn-face{min-height:44px;padding:3px 20px 5px}
+.tm-nobody .tm-btn-label{font-size:17px}
+.tm-skip-light{color:var(--cream)}
+.tm-decide>.tm-muted{background:none;color:#5a3654;padding:2px}
+/* with the keyboard up, the picture needs the room more than the title does */
+.tm-app:has(.tm-guess-form input:focus) .tm-top{display:none}

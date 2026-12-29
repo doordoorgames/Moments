@@ -5,13 +5,15 @@ import {BACKEND_URL} from '@/lib/api';
 import RoomQR from '@/components/plotTwist/RoomQR';
 import {normalizeCode} from '@/components/plotTwist/roomCode';
 import Skyline, {SKIES, pickSky} from './Skyline';
-import Sketch from './Sketch';
 import DrawPad from './DrawPad';
+import GuessGame from './GuessGame';
+import {Btn, Card, Grid, Kicker, buzz} from './ui';
 import {GRID_LABEL, TEXT, flavorFor} from './i18n';
 import './tiktokMemory.css';
 
 // TikTok Memory: one player at a time draws a word every 10, 5 or 3 seconds (the host's level) while the
 // room watches, then calls the words back in order from their own drawings. The judge marks each one.
+// The host may pick the other game instead when making the room: I Draw, You Guess (GuessGame.jsx).
 const PATH = '/mini-games/tiktok-memory';
 const ROOM = /^\d{5}$/;
 const LENGTHS = [9, 12, 15, 20];
@@ -20,39 +22,6 @@ const key = code => `tiktok-memory-session:${code}`;
 const NAME_KEY = 'tiktok-memory-name';
 const loadSession = code => { try { return JSON.parse(localStorage.getItem(key(code)) || 'null'); } catch { return null; } };
 const savedName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } };
-
-const buzz = () => { try { navigator.vibrate?.(8); } catch { /* not supported */ } };
-
-// Console-style 3D button: ink outline, a coloured lip underneath, gloss on top.
-// Pressing sinks the face into the lip; letting go springs it back.
-function Btn({kind = 'primary', className = '', type = 'button', children, onPointerDown, ...rest}) {
-  return <button type={type} className={`tm-btn tm-3d tm-btn-${kind} ${className}`} onPointerDown={e => { buzz(); onPointerDown?.(e); }} {...rest}>
-    <span className="tm-btn-face tm-3d-face"><span className="tm-btn-label">{children}</span></span>
-  </button>;
-}
-
-function Card({className = '', children}) {
-  return <div className={`tm-card-wrap ${className}`}><div className="tm-card">{children}</div></div>;
-}
-
-const Kicker = ({children}) => <span className="tm-kicker"><span>{children}</span></span>;
-
-function Grid({game, marks, words, cursor, live, onPick}) {
-  return <div className="tm-grid-wrap">
-    <div className="tm-grid" style={{'--cols': game.cols, '--rows': game.rows}}>
-      {Array.from({length: game.length}, (_, i) => {
-        const d = game.drawings?.[i], m = marks?.[i], w = words?.[i];
-        const cls = ['tm-cell', m === true && 'is-right', m === false && 'is-wrong', cursor === i && 'is-cursor', live === i && 'is-live', d == null && 'is-empty'].filter(Boolean).join(' ');
-        return <button type="button" key={i} className={cls} disabled={!onPick} onClick={onPick ? () => onPick(i) : undefined}>
-          <span className="tm-cell-n">{i + 1}</span>
-          {d != null && <Sketch strokes={d}/>}
-          {m != null && <span className="tm-cell-stamp">{m ? <Check size={18} strokeWidth={3.5}/> : <X size={18} strokeWidth={3.5}/>}</span>}
-          {w && <span className="tm-cell-word">{w}</span>}
-        </button>;
-      })}
-    </div>
-  </div>;
-}
 
 export default function TikTokMemory({onContinue}) {
   const navigate = useNavigate();
@@ -122,7 +91,8 @@ export default function TikTokMemory({onContinue}) {
 
   useEffect(() => { setCredentials(code ? loadSession(code) : null); if (code) { setJoinCode(code); setIntent('join'); setScreen('connect'); } }, [code]);
 
-  const drawingPhase = game?.status === 'playing' && game?.phase === 'drawing';
+  const guessing = game?.mode === 'guess'; // I Draw, You Guess
+  const drawingPhase = game?.status === 'playing' && (guessing ? game.phase !== 'ready' : game?.phase === 'drawing');
 
   // Live updates: websocket nudges plus a poll as a safety net (faster while someone draws).
   useEffect(() => {
@@ -181,16 +151,17 @@ export default function TikTokMemory({onContinue}) {
   const isDrawer = !!drawerId && me === drawerId, isJudge = !!judgeId && me === judgeId;
   const drawerName = names[drawerId] || '';
 
-  async function enter(e) {
+  async function enter(e, choice) {
     e?.preventDefault();
     if (pending.current) return;
     const clean = name.trim();
     if (!clean) { setError(t.needName); return; }
     if (intent === 'join' && !ROOM.test(joinCode)) { setError(t.badCode); return; }
+    if (intent === 'create' && !choice) { setError(''); setScreen('mode'); return; } // which game first, then the room
     pending.current = true; setBusy(true); setError('');
     try {
       const result = intent === 'create'
-        ? await request('/rooms', {name: clean, lang, length: 12})
+        ? await request('/rooms', {name: clean, lang, length: 12, ...choice})
         : await request(`/rooms/${joinCode}/join`, {name: clean});
       const saved = {player_id: result.player_id, token: result.token};
       localStorage.setItem(key(result.code), JSON.stringify(saved));
@@ -208,6 +179,20 @@ export default function TikTokMemory({onContinue}) {
       const r = await request(`/rooms/${current.current.code}/action`, {action, ...extra}, current.current.auth);
       ++sequence.current; accept(r.state);
     } catch (err) { setError(err.message); refresh(); } finally { pending.current = false; setBusy(false); }
+  }, [accept, refresh, request]);
+
+  // I Draw, You Guess: a typed guess or the drawer's call. Two phones landing together is normal, so try again.
+  const post = useCallback(async (path, body) => {
+    setError('');
+    for (let tries = 0; ; tries += 1) {
+      try {
+        const r = await request(`/rooms/${current.current.code}${path}`, body, current.current.auth);
+        ++sequence.current; accept(r.state); return true;
+      } catch (err) {
+        if (tries < 2 && /try again|مرة ثانية/i.test(err.message)) continue;
+        setError(err.message); refresh(); return false;
+      }
+    }
   }, [accept, refresh, request]);
 
   // Drawings go up the moment each word's two seconds end; anything that fails is retried.
@@ -264,10 +249,15 @@ export default function TikTokMemory({onContinue}) {
 
   async function share() {
     const url = `${window.location.origin}${PATH}/room/${code}`;
-    try { if (navigator.share) await navigator.share({title: t.shareTitle, url}); else { await navigator.clipboard.writeText(url); setNotice(t.linkCopied); } }
+    try { if (navigator.share) await navigator.share({title: guessing ? t.guessShareTitle : t.shareTitle, url}); else { await navigator.clipboard.writeText(url); setNotice(t.linkCopied); } }
     catch (err) { if (err.name !== 'AbortError') setNotice(t.shareThis(url)); }
   }
 
+  const back = () => {
+    if (screen === 'mode') setScreen('connect');
+    else if (screen === 'style') setScreen('mode');
+    else exit();
+  };
   const exit = () => { if (onContinue) onContinue(); else navigate('/#mini-games'); };
   const pickLang = value => { setLang(value); setScreen('landing'); };
 
@@ -291,11 +281,13 @@ export default function TikTokMemory({onContinue}) {
     return game.scores?.[pid] ?? null;
   };
 
+  const outOf = s => (guessing ? s : `${s}/${game.length}`); // points add up across everyone's turns when guessing
+
   const orderStrip = game && <ol className="tm-order" aria-label={t.order}>
     {(game.order || []).map((pid, i) => {
       const s = scoreOf(pid);
       return <li key={pid} className={`${i === game.turn ? 'is-now' : ''} ${i < game.turn ? 'is-done' : ''}`}>
-        <span>{names[pid]}{pid === me ? ` (${t.you})` : ''}</span>{s != null && <b dir="ltr">{s}/{game.length}</b>}
+        <span>{names[pid]}{pid === me ? ` (${t.you})` : ''}</span>{s != null && <b dir="ltr">{outOf(s)}</b>}
       </li>;
     })}
   </ol>;
@@ -338,6 +330,25 @@ export default function TikTokMemory({onContinue}) {
     </>}
   </form></Card>;
 
+  const modePanel = <Card className="tm-landing">
+    <Kicker>{t.pickGame}</Kicker>
+    <div className="tm-actions">
+      <div className="tm-pick"><Btn disabled={busy} onClick={() => enter(null, {mode: 'memory'})}>{t.title}</Btn><p className="tm-muted">{t.memoryLine}</p></div>
+      <div className="tm-pick"><Btn kind="secondary" disabled={busy} onClick={() => setScreen('style')}>{t.guessTitle}</Btn><p className="tm-muted">{t.guessLine}</p></div>
+    </div>
+  </Card>;
+
+  const stylePanel = <Card className="tm-landing">
+    <Kicker>{t.guessTitle}</Kicker>
+    <h1 className="tm-title tm-title-sm">{t.pickGuess}</h1>
+    <div className="tm-actions">
+      <div className="tm-pick"><Btn disabled={busy} onClick={() => enter(null, {mode: 'guess', guess: 'verbal'})}>{t.verbal}</Btn><p className="tm-muted">{t.verbalLine}</p></div>
+      <div className="tm-pick"><Btn kind="secondary" disabled={busy} onClick={() => enter(null, {mode: 'guess', guess: 'written'})}>{t.written}</Btn><p className="tm-muted">{t.writtenLine}</p></div>
+    </div>
+  </Card>;
+
+  const tooFew = guessing && game.players.length < game.min_players;
+
   const lobby = game && <Card className="tm-lobby">
     <div className="tm-lobby-head">
       <div><Kicker>{t.roomCode}</Kicker><strong className="tm-big-code" dir="ltr">{code}</strong>
@@ -357,7 +368,8 @@ export default function TikTokMemory({onContinue}) {
       {lengthPicker}
       <span className="tm-label">{t.level}</span>
       {levelPicker}
-      <Btn disabled={busy || !pickedLevel} onClick={() => act('start', {length, level: pickedLevel})}>{t.start} <ArrowRight size={18}/></Btn>
+      {tooFew && <p className="tm-hint">{t.needThree}</p>}
+      <Btn disabled={busy || !pickedLevel || tooFew} onClick={() => act('start', {length, level: pickedLevel})}>{t.start} <ArrowRight size={18}/></Btn>
     </> : <p className="tm-muted">{t.hostWillStart}</p>}
   </Card>;
 
@@ -366,10 +378,10 @@ export default function TikTokMemory({onContinue}) {
     <h2 className="tm-title tm-title-sm">{isDrawer ? t.yourTurn : t.turnOf(drawerName)}</h2>
     <p className="tm-muted">{t.lengthHint(game.length, game.step)} · <span dir="ltr">{GRID_LABEL[game.length]}</span></p>
     {isDrawer ? <>
-      <p className="tm-hint">{t.readyHint(game.step)}</p>
+      <p className="tm-hint">{guessing ? t.guessReady(game.step) : t.readyHint(game.step)}</p>
       <Btn className="tm-btn-big" disabled={busy} onClick={() => act('ready')}>{t.ready}</Btn>
     </> : <>
-      <p className="tm-hint">{t.watchHint}</p>
+      <p className="tm-hint">{guessing ? t.guessWatch[game.guess] : t.watchHint}</p>
       <p className="tm-muted">{t.waitingFor(drawerName)}</p>
     </>}
     {orderStrip}
@@ -443,15 +455,18 @@ export default function TikTokMemory({onContinue}) {
     </div>;
   };
 
+  const won = id => (guessing ? !!game.leaders?.includes(id) : id === game?.winner);
+
   const final = game && game.status === 'ended' && <Card className="tm-final">
     <Kicker>{t.resultsTitle}</Kicker>
+    {game.leaders?.length > 1 && <h2 className="tm-title tm-title-sm">{t.sharedWin}</h2>}
     {game.tied?.length > 1 && <div className="tm-tie"><h2 className="tm-title tm-title-sm">{t.tieTitle}</h2><p className="tm-muted">{t.tieHint}</p></div>}
     <ol className="tm-standings">
-      {(game.standings || []).map((row, i) => <li key={row.id} className={`${row.id === game.winner ? 'is-winner' : ''} ${game.tied?.includes(row.id) ? 'is-tied' : ''}`}>
-        <span className="tm-rank" dir="ltr">{row.id === game.winner ? <Crown size={18} strokeWidth={2.6}/> : i + 1}</span>
+      {(game.standings || []).map((row, i) => <li key={row.id} className={`${won(row.id) ? 'is-winner' : ''} ${game.tied?.includes(row.id) ? 'is-tied' : ''}`}>
+        <span className="tm-rank" dir="ltr">{won(row.id) ? <Crown size={18} strokeWidth={2.6}/> : i + 1}</span>
         <span className="tm-st-name">{row.name}{row.id === me ? ` (${t.you})` : ''}</span>
         {row.tb != null && <span className="tm-st-tb" dir="ltr">{t.tb} {row.tb}</span>}
-        <b dir="ltr">{row.score}/{game.length}</b>
+        <b dir="ltr">{outOf(row.score)}</b>
       </li>)}
     </ol>
     {host ? <>
@@ -468,10 +483,16 @@ export default function TikTokMemory({onContinue}) {
   if (screen === 'language') content = languagePanel;
   else if (screen === 'landing') content = home;
   else if (screen === 'connect') content = connect;
+  else if (screen === 'mode') content = modePanel;
+  else if (screen === 'style') content = stylePanel;
   else if (screen === 'room' && game) {
     if (game.status === 'lobby') content = lobby;
     else if (game.status === 'ended') content = final;
     else if (game.phase === 'ready') content = readyScreen;
+    else if (guessing) {
+      fill = true;
+      content = <GuessGame game={game} offset={offset} me={me} names={names} t={t} host={host} busy={busy} act={act} post={post} refresh={refresh} onDrawing={submitDrawing}/>;
+    }
     else {
       fill = true;
       if (game.phase === 'drawing') content = isDrawer
@@ -484,21 +505,21 @@ export default function TikTokMemory({onContinue}) {
   }
 
   const playing = screen === 'room' && game?.status === 'playing';
-  const focus = playing && game.phase === 'drawing' && isDrawer;
+  const focus = playing && isDrawer && (guessing ? !['ready', 'result'].includes(game.phase) : game.phase === 'drawing');
 
   return <main dir={t.dir} lang={game?.lang || lang} className={`tm-app ${t.dir === 'rtl' ? 'tm-rtl' : ''} ${focus ? 'tm-focus' : ''}`}
     data-typography-ignore data-status-bar-color={SKIES[sky].status}>
     <Skyline variant={sky} still={focus}/>
     <div className="tm-shell">
       {!focus && <header className="tm-top">
-        <button className="tm-icon tm-3d" aria-label={t.back} onPointerDown={buzz} onClick={exit}><span className="tm-3d-face"><ArrowLeft size={20} strokeWidth={3}/></span></button>
-        {screen === 'room' && game && <span className="tm-top-title">{t.title}</span>}
+        <button className="tm-icon tm-3d" aria-label={t.back} onPointerDown={buzz} onClick={back}><span className="tm-3d-face"><ArrowLeft size={20} strokeWidth={3}/></span></button>
+        {screen === 'room' && game && <span className="tm-top-title">{guessing ? t.guessTitle : t.title}</span>}
         {playing && !focus && <button className={`tm-scores-tab tm-3d ${showScores ? 'is-on' : ''}`} onPointerDown={buzz} onClick={() => setShowScores(v => !v)} aria-expanded={showScores}>
           <span className="tm-3d-face"><ListOrdered size={14} strokeWidth={2.6}/> {t.scores}</span>
         </button>}
       </header>}
       {playing && showScores && !focus && <div className="tm-scores">
-        {(game.order || []).map(pid => { const s = scoreOf(pid); return <div key={pid} className={pid === drawerId ? 'is-now' : ''}><span>{names[pid]}</span><b dir="ltr">{s == null ? '–' : `${s}/${game.length}`}</b></div>; })}
+        {(game.order || []).map(pid => { const s = scoreOf(pid); return <div key={pid} className={pid === drawerId ? 'is-now' : ''}><span>{names[pid]}</span><b dir="ltr">{s == null ? '–' : outOf(s)}</b></div>; })}
       </div>}
       <section className={`tm-content ${fill ? 'is-fill' : ''}`}>{content}</section>
       {(error || notice) && <div className={`tm-toast ${error ? 'is-error' : ''}`} role={error ? 'alert' : 'status'}>{error || notice}

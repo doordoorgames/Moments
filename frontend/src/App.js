@@ -23,6 +23,7 @@ const PlotTwist = lazyRetry(() => import("@/components/plotTwist/PlotTwist"));
 const EmojiRooftop = lazyRetry(() => import("@/components/emojiRooftop/EmojiRooftop"));
 const LetterTV = lazyRetry(() => import("@/components/letterTv/LetterTV"));
 const ClockRace = lazyRetry(() => import("@/components/clockRace/ClockRace"));
+const DordorCup = lazyRetry(() => import("@/components/cup/Cup"));
 const TikTokMemory = lazyRetry(() => import("@/components/tiktokMemory/TikTokMemory"));
 const AdminClockRace = lazyRetry(() => import("@/pages/AdminClockRace"));
 
@@ -88,6 +89,7 @@ function App() {
                     <Route path="/mini-games/emoji-rooftop/room/:code" element={<Suspense fallback={null}><EmojiRooftop /></Suspense>} />
                     <Route path="/mini-games/letter-tv/room/:code" element={<Suspense fallback={null}><LetterTV /></Suspense>} />
                     <Route path="/mini-games/clock-race/room/:code" element={<Suspense fallback={null}><ClockRace /></Suspense>} />
+                    <Route path="/mini-games/dordor-cup/room/:code" element={<Suspense fallback={null}><DordorCup /></Suspense>} />
                     <Route path="/mini-games/tiktok-memory/room/:code" element={<Suspense fallback={null}><TikTokMemory /></Suspense>} />
                     <Route path="/mini-games/plot-twist/room/:code" element={<Suspense fallback={null}><PlotTwist /></Suspense>} />
                     <Route path="/mini-games/:gameId" element={<SoloMiniGame />} />

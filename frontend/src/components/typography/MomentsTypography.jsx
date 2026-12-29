@@ -64,7 +64,7 @@ export default function MomentsTypography({ children }) {
             frame = requestAnimationFrame(refresh);
         };
         refresh();
-        const paintProperties = (style = "") => (style.match(/(?:^|;)\s*(?:color|background(?:-color|-image)?)\s*:[^;]+/g) || []).join(";");
+        const paintProperties = (style) => ((style || "").match(/(?:^|;)\s*(?:color|background(?:-color|-image)?)\s*:[^;]+/g) || []).join(";");
         const observer = new MutationObserver((records) => {
             if (records.some((record) => record.attributeName !== "style" || paintProperties(record.oldValue) !== paintProperties(record.target.getAttribute("style")))) schedule();
         });

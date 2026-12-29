@@ -1,6 +1,6 @@
 """Dordor Cup: one tournament made of five games that already exist.
 
-  1  لحّق             10 quick questions, everyone answers, a point for every right answer
+  1  لحّق             a race through the same 20 questions at your own pace: first to finish takes 10 points
   2  TikTok Memory     9 drawings each, graded by the player before you (tiktok_memory.py runs it)
   3  Letter TV        15 start-and-end letter pairs, first valid answer wins the point
   4  Letter Challenge 15 categories, one letter for the whole round, first valid answer wins
@@ -27,16 +27,17 @@ import emoji_rooftop as emoji
 import tiktok_memory as memory
 from tiktok_memory_words import WORDS as DRAW_WORDS
 
-VERSION = 1
+VERSION = 2  # 2: round 1 is a race
 LANGS = ('ar', 'en')
 MAX_PLAYERS = 12
 NAME_MAX = 16
-ROUNDS = (('race', 10), ('memory', 9), ('tv', 15), ('letter', 15), ('emoji', 10))
+ROUNDS = (('race', 20), ('memory', 9), ('tv', 15), ('letter', 15), ('emoji', 10))
 KINDS = [k for k, _ in ROUNDS]
 INTRO = 6.0
 ASK = 10.0
-SLOW = 15.0         # لحّق questions that need reading or typing first
-SLOW_TYPES = ('memory', 'word', 'iq', 'wrongword', 'photo')
+RACE_POINTS = 10    # لحّق: all of it to the first player through every question, nothing to the rest
+RACE_LIMIT = 900.0  # a race everybody walked away from ends by itself, with no points
+LIVES = 3           # as in لحّق itself: the third mistake sends you back to the first question
 REVEAL = 4.0
 APPEAL = 9.0        # nobody scored but somebody typed something: time for the admin to accept it
 STANDINGS = 9.0
@@ -271,7 +272,7 @@ def start(g, pid, now, seen, clues):
     s = lambda k: seen.get(f'{k}:{lang}', {})  # noqa: E731
     letter, cats = pick_letter(lang, s('letter'), 15)
     used = [int(k) for k in s('memory') if k.isdigit()]
-    g.update(items=[pick_race(lang, s('race'), 10), [], pick_tv(lang, s('tv'), 15), cats, pick_emoji(clues, s('emoji'), 10)],
+    g.update(items=[pick_race(lang, s('race'), dict(ROUNDS)['race']), [], pick_tv(lang, s('tv'), 15), cats, pick_emoji(clues, s('emoji'), 10)],
              letter=letter, scores={p['id']: 0 for p in g['players']}, rounds=[], tie=None, run=uuid.uuid4().hex[:12])
     m, _ = memory.new_game('x', lang, 9)
     ids = [p['id'] for p in g['players']]
@@ -315,9 +316,46 @@ def _round(g, i, now):
 
 def _ask(g, index, now):
     g.update(index=index, answers={}, tries=[], winner=None, won_at=None, points={}, asked_at=now)
-    item = _item(g)
-    slow = KINDS[g['round']] == 'race' and item['type'] in SLOW_TYPES
-    _set(g, 'ask', now, SLOW if slow else ASK)
+    _set(g, 'ask', now, ASK)
+
+
+def _start_race(g, now):
+    g.update(race={p['id']: dict(done=0, misses=0, epoch=0) for p in g['players']}, asked_at=now)
+    _set(g, 'race', now, RACE_LIMIT)
+
+
+def race_answer(g, pid, run, index, epoch, value, now):
+    """One answer in the race. Everybody runs alone; the answer the server handles first at the line wins."""
+    me = (g.get('race') or {}).get(pid)
+    if g['phase'] != 'race' or g['run'] != run or not me:
+        return dict(ok=False, right=False, reason='late', changed=False)
+    if index != me['done'] or epoch != me['epoch']:
+        return dict(ok=False, right=False, reason='order', changed=False, mine=dict(me))
+    item = g['items'][0][index]
+    right, word = race.correct(item, value, [])
+    if item['type'] == 'word' and not right and isinstance(value, str):  # the Cup's own lists know more words
+        text = value.strip()[:60]
+        right = (check_pair(g['lang'], item['first'], item['last'], text) if item['variant'] == 'pair'
+                 else check_category(g['lang'], item['variant'], item['letter'], text))
+        word = text if right else None
+    if item['type'] == 'word' and not right:
+        return dict(ok=True, right=False, reason='try_again', changed=False, mine=dict(me))
+    me['done'] += 1
+    if not right:
+        me['misses'] += 1
+        if me['misses'] >= LIVES:
+            me.update(done=0, misses=0, epoch=me['epoch'] + 1)
+    if me['done'] >= len(g['items'][0]):
+        g.update(index=len(g['items'][0]) - 1, winner=dict(id=pid, text='', accepted=False), won_at=now)
+        _score(g, pid, RACE_POINTS)
+        _set(g, 'reveal', now, REVEAL)
+        return dict(ok=True, right=bool(right), word=word, changed=True, mine=dict(me))
+    g['version'] += 1
+    return dict(ok=True, right=bool(right), word=word, changed=True, quiet=True, mine=dict(me))
+
+
+def race_places(g):
+    return {pid: r['done'] for pid, r in (g.get('race') or {}).items()}
 
 
 def _item(g):
@@ -330,7 +368,7 @@ def _score(g, pid, n=1):
 
 
 def _reveal(g, now):
-    pending = g['winner'] is None and bool(g['tries']) and KINDS[g['round']] != 'race'
+    pending = g['winner'] is None and bool(g['tries'])
     _set(g, 'reveal', now, APPEAL if pending else REVEAL)
 
 
@@ -379,8 +417,13 @@ def settle(g, now, more_clues=None):
             m.update(scores={}, tb={}, tiebreak=False)
             memory._begin(m, [p['id'] for p in m['players']], now)
             _set(g, 'draw', now, None)
+        elif KINDS[g['round']] == 'race':
+            _start_race(g, now)
         else:
             _ask(g, 0, now)
+    elif phase == 'race':
+        g['index'] = len(g['items'][0]) - 1
+        _set(g, 'reveal', now, REVEAL)
     elif phase == 'ask':
         _reveal(g, now)
     elif phase == 'reveal':
@@ -446,19 +489,6 @@ def answer(g, pid, run, round_i, index, value, now, at=None):
     if (now if at is None else at) > g['until'] + GRACE:
         return dict(ok=False, right=False, reason='late', changed=False)
     kind, item = KINDS[round_i], _item(g)
-    if kind == 'race':
-        if pid in g['answers']:
-            return dict(ok=True, right=g['answers'][pid], reason='already', changed=False)
-        right, word = race.correct(item, value, [])
-        if item['type'] == 'word' and not right:
-            return dict(ok=True, right=False, reason='try_again', changed=False)  # typing: try again until the clock ends
-        g['answers'][pid] = bool(right)
-        if right:
-            _score(g, pid)
-        if len(g['answers']) >= len(g['players']):
-            _reveal(g, now)
-        g['version'] += 1
-        return dict(ok=True, right=bool(right), word=word, changed=True)
     if g['tie'] and pid not in g['tie']['players']:
         return dict(ok=False, right=False, reason='watching', changed=False)
     text = ' '.join(str(value or '').split())[:60]
@@ -541,34 +571,27 @@ def draw(g, pid, action, now, **kw):
 
 def view(g, pid, now, online=None, acting=False):
     kind = KINDS[g['round']]
-    # while a question is open nobody sees who has already got it right
-    hidden = g['points'] if g['phase'] == 'ask' else {}
-    score = {p['id']: g['scores'].get(p['id'], 0) - hidden.get(p['id'], 0) for p in g['players']}
+    score = {p['id']: g['scores'].get(p['id'], 0) for p in g['players']}
     order = sorted(g['players'], key=lambda p: (-score[p['id']], p['color']))
     v = dict(v=VERSION, me=pid, acting=pid == g['host'] or acting, host=g['host'], lang=g['lang'], phase=g['phase'], until=g['until'], now=now, version=g['version'], run=g['run'],
              round=g['round'], kind=kind, index=g['index'], total=dict(ROUNDS)[kind], rounds_total=len(ROUNDS),
              players=[dict(id=p['id'], name=p['name'], color=p['color'], score=score[p['id']],
                            here=online is None or p['id'] in online or p['id'] == pid) for p in order],
-             points={} if hidden else g['points'], rounds=g['rounds'], letter=g['letter'] if kind == 'letter' else None,
+             points=g['points'], rounds=g['rounds'], letter=g['letter'] if kind == 'letter' else None,
              tie=dict(players=g['tie']['players'], winner=g['tie']['winner']) if g['tie'] else None, champion=g.get('champion') if g['phase'] == 'final' else None)
-    if kind == 'race' and g['phase'] in ('intro', 'ask', 'reveal'):
+    if kind == 'race' and g['phase'] in ('intro', 'race', 'reveal'):
         v['tasks'] = g['items'][0]  # so every phone has the pictures before the question comes
-    if g['phase'] in ('ask', 'reveal'):
+    if kind == 'race' and g['phase'] in ('race', 'reveal'):
+        v.update(places=race_places(g), mine=g['race'].get(pid), winner=g['winner'], lives=LIVES)
+    elif g['phase'] in ('ask', 'reveal'):
         item, shown = _item(g), g['phase'] == 'reveal'
         v['asked_at'] = g['asked_at']
-        if kind == 'race':
-            v['task'] = item
-            v['answered'] = list(g['answers'])
-            v['mine'] = g['answers'].get(pid)
-            if shown:
-                v['answers'] = g['answers']
-        else:
-            v['item'] = {k: item[k] for k in ('first', 'last', 'label', 'category', 'emojis') if k in item}
-            if shown:
-                v['item']['answer'] = item.get('answer') or item.get('example')
-                v['winner'] = g['winner']
-                v['tries'] = [dict(id=t['id'], by=t['by'], text=t['text'], can=not g['winner'] and judge_accepts(g, pid, t['id'], acting) is not None)
-                              for t in g['tries'][-8:]]
+        v['item'] = {k: item[k] for k in ('first', 'last', 'label', 'category', 'emojis') if k in item}
+        if shown:
+            v['item']['answer'] = item.get('answer') or item.get('example')
+            v['winner'] = g['winner']
+            v['tries'] = [dict(id=t['id'], by=t['by'], text=t['text'], can=not g['winner'] and judge_accepts(g, pid, t['id'], acting) is not None)
+                          for t in g['tries'][-8:]]
     if g['phase'] == 'draw':
         m = memory.view(g['memory'], pid, now)
         v['memory'] = {k: m[k] for k in ('phase', 'drawer', 'judge', 'turn', 'order', 'length', 'cols', 'rows', 'step', 'draw_at', 'drawings', 'marks', 'words', 'scores', 'run', 'grace') if k in m}

@@ -43,7 +43,7 @@
 .cup-x svg{display:block;width:14px;height:14px}.cup-x path{fill:var(--cr-pink-l)}
 
 /* scores on top */
-.cr-app.cr-arcade .cup-score .cr-score-row{padding-inline-end:26px}
+.cr-app.cr-arcade .cup-score .cr-score-row{padding-inline-end:38px}
 .cr-app.cr-arcade .cup-score .cr-score-num{font-size:13px}
 .cr-app.cr-arcade .cup-score.is-c3 .cr-score-num{font-size:11px}
 .cr-app.cr-arcade .cup-score.is-c3 .cr-score-row{padding-inline-end:22px}
@@ -211,3 +211,10 @@
 .cr-app:not([lang=en]) .cup-tv-letter{line-height:1;padding-bottom:.28em}
 .cr-app.cr-arcade.cup-app .cr-word-input,.cr-app.cr-arcade.cup-app .cr-word-input::placeholder{font-family:var(--cr-pixel)!important}
 .cr-app.cr-arcade .cup-race .cr-memory-grid{width:min(100%,calc(var(--cr-avail,500px) - 150px));margin-inline:auto}
+
+/* round 1: the race */
+.cup-race-end{justify-content:center;padding-bottom:10dvh}
+.cup-race-end .cup-trophy{width:auto;height:min(24dvh,170px);animation:cup-drop .7s steps(8) both}
+.cup-race-end .cup-answer{font-family:var(--cr-press);font-size:34px;font-weight:400}
+.cr-app .cr-sad.cup-back{display:flex;justify-content:center;align-items:center;flex-direction:column;gap:14px}
+.cr-app.cr-arcade .cup-score .cr-score-num{white-space:nowrap}

@@ -41,6 +41,6 @@ export const miniGames = [
   // 1-12 players race through the same 20 quick tasks; first full clock wins. Arabic first.
   { id: "clock-race", name: "لحّق", lang: "ar", play: "العب", description: "٢٠ مهمة سريعة على تلفوناتكم كلكم. شوفوا ساعات بعض تتعبى، وأول واحد يكمّل ساعته يفوز. من ١ إلى ١٢ لاعب.", component: ClockRace },
   // One player draws a word every 3 seconds while everyone watches, then calls them back in order.
-  { id: "tiktok-memory", name: "TikTok Memory", description: "A new word every 3 seconds. Draw it, then call them all back in order from your drawings while everyone watches. One player at a time, the host judges. 9, 12, 15 or 20 words. English or Arabic.", component: TikTokMemory },
+  { id: "tiktok-memory", name: "TikTok Memory", description: "A new word every 3 seconds. Draw it, then call them all back in order from your drawings while everyone watches. One player at a time, the host judges. 9, 12, 15 or 20 words. Or play the second mode, I draw, you guess: one draws, everyone races to guess, 3 players or more. English or Arabic.", component: TikTokMemory },
   { id: "baccarat-classic", name: "The Baccarat Hunt: Classic", description: "The original one-screen perfume dash.", component: BaccaratHunt, hidden: true },
 ];

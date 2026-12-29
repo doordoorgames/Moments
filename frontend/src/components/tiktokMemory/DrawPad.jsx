@@ -4,7 +4,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 // Each drawing is handed to onSubmit the moment its time runs out, then the box clears.
 const W = 300, H = 400, INK = 7, COLOR = '#141014';
 
-export default function DrawPad({words, drawAt, step, offset, onSubmit, onDone, t}) {
+export default function DrawPad({words, drawAt, step, offset, onSubmit, onDone, t, from = 0, total = words.length}) {
   const canvasRef = useRef(null), barRef = useRef(null);
   const clock = useRef(offset); // frozen for the whole run, so a clock resync can never jump a word back
   const strokes = useRef([]), stroke = useRef(null), last = useRef(null), down = useRef(false);
@@ -140,7 +140,7 @@ export default function DrawPad({words, drawAt, step, offset, onSubmit, onDone, 
   const word = view.i >= 0 && view.i < n ? words[view.i] : null;
   return <div className="tm-draw">
     <div className="tm-draw-head">
-      <span className="tm-draw-count" dir="ltr">{Math.max(0, Math.min(view.i + 1, n))}<small>/{n}</small></span>
+      <span className="tm-draw-count" dir="ltr">{from + Math.max(0, Math.min(view.i + 1, n))}<small>/{total}</small></span>
       <div className="tm-word-band"><strong key={view.i} className="tm-word">{word || (view.i < 0 ? t.getReady : t.done)}</strong></div>
     </div>
     <div className="tm-timer" aria-hidden="true"><i ref={barRef}/></div>

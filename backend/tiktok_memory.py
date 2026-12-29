@@ -128,6 +128,8 @@ def judge(g):
     d = drawer(g)
     if d is None:
         return None
+    if g.get('graders'):  # Dordor Cup: everyone is graded by the player before them, never by themselves
+        return g['graders'].get(d, g['host'])
     if d != g['host']:
         return g['host']
     ids = [p['id'] for p in g['players']]

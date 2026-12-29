@@ -14,6 +14,8 @@ const LetterChallenge = lazy(() => import("../letterChallenge/LetterChallenge"))
 
 const ClockRace = lazy(() => import("../clockRace/ClockRace"));
 
+const DordorCup = lazy(() => import("../cup/Cup"));
+
 const TikTokMemory = lazy(() => import("../tiktokMemory/TikTokMemory"));
 
 const BaccaratAdventureEntry = lazy(() => import("../baccaratAdventure/BaccaratAdventureEntry"));
@@ -23,6 +25,8 @@ const BaccaratAdventureEntry = lazy(() => import("../baccaratAdventure/BaccaratA
 export const BACCARAT_ADVENTURE_ENABLED = true;
 
 export const miniGames = [
+  // One tournament made of the five games below it: لحّق, TikTok Memory, Letter TV, Letter Challenge, Emoji.
+  { id: "dordor-cup", name: "Dordor Cup · كأس دور دور", lang: "ar", play: "العب", description: "بطولة وحدة من خمس جولات، والنقاط تتجمع من أول سؤال لآخر سؤال. محد يطلع، واللي يجمع أكثر ياخذ الكأس. من ٢ إلى ١٢ لاعب، عربي أو إنجليزي.", component: DordorCup },
   BACCARAT_ADVENTURE_ENABLED
     ? { id: "baccarat-hunt", name: "The Baccarat Hunt", description: "Golden hour at Bicester Village. Play together: steer Shoug, dodge Sharifa, find Shaheen's perfume.", component: BaccaratAdventureEntry }
     : { id: "baccarat-hunt", name: "The Baccarat Hunt", description: "Find the perfume before time runs out in Bicester Village.", component: BaccaratHunt },

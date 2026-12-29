@@ -25,39 +25,47 @@ def play(n, lang, seen=None, rng=None, tie=False, answer=True):
         if g['phase'] == 'final':
             break
         k = c.KINDS[g['round']]
+        if g['phase'] == 'race':
+            asked[0] = len(g['items'][0])
+            while g['phase'] == 'race':
+                i = rng.choice(ids)
+                me = g['race'][i]
+                item = g['items'][0][me['done']]
+                before = dict(me)
+                good = tie or item['type'] == 'word' or rng.random() < .93
+                r = c.race_answer(g, i, g['run'], me['done'], me['epoch'], race.solve(item, []) if good else 'zz', now)
+                assert r['right'] == good and r['changed']
+                if not good and before['misses'] == 2:
+                    assert r['mine'] == dict(done=0, misses=0, epoch=before['epoch'] + 1)
+                # the same tap sent twice never counts twice
+                if g['phase'] == 'race':
+                    assert not c.race_answer(g, i, g['run'], before['done'], before['epoch'], race.solve(item, []), now)['ok']
+            assert g['winner']['id'] == i
+            expect[i] += 10
+            assert not any(c.race_answer(g, x, g['run'], 19, 0, 0, now)['ok'] for x in ids)
+            continue
         if g['phase'] == 'ask':
             item = c._item(g)
             if not g['tie']:
                 asked[g['round']] += 1
-            if k == 'race':
-                for i in ids:
-                    good = answer and (tie or rng.random() < .6)
-                    a = race.solve(item, []) if good else 'zz'
-                    r = c.answer(g, i, g['run'], g['round'], g['index'], a, now + 1)
-                    assert r['right'] == good, (item, a)
-                    expect[i] += good
-                    # a second tap never counts, except typing, where trying again is allowed
-                    again = c.answer(g, i, g['run'], g['round'], g['index'], race.solve(item, []), now + 1)
-                    assert again['changed'] == (not good and item['type'] == 'word')
-                    expect[i] += again['changed']
-            else:
-                who = rng.choice(g['tie']['players'] if g['tie'] else ids)
-                i, idx = g['round'], g['index']
-                assert not c.answer(g, who, g['run'], i, idx, 'qqqqzz', now + 1)['right']
-                assert g['phase'] == 'ask' and not g['winner']
-                word = (item['example'] if k == 'tv' else item.get('answer') if k == 'emoji'
-                        else next(w for w in c.bank()[lang]['cats'][item['category']] if w[0] == (c.AR.norm(g['letter']) if lang == 'ar' else g['letter'].lower())))
-                if answer and not (tie and not g['tie']):
-                    if g['tie']:
-                        out = [x for x in ids if x not in g['tie']['players']]
-                        if out:
-                            assert not c.answer(g, out[0], g['run'], i, idx, word, now + 1)['ok']
-                    assert c.answer(g, who, g['run'], i, idx, word, now + 1)['right'], (k, item, word)
-                    late = c.answer(g, ids[0], g['run'], i, idx, word, now + 1)
-                    assert not late['ok']  # somebody was first: nobody else scores
-                    if not g['tie']:
-                        expect[who] += 1
-                    winners.append(who)
+            behind = [x for x in ids if tie and expect[x] == 9]
+            who = rng.choice(g['tie']['players'] if g['tie'] else behind or ids)
+            i, idx = g['round'], g['index']
+            assert not c.answer(g, who, g['run'], i, idx, 'qqqqzz', now + 1)['right']
+            assert g['phase'] == 'ask' and not g['winner']
+            word = (item['example'] if k == 'tv' else item.get('answer') if k == 'emoji'
+                    else next(w for w in c.bank()[lang]['cats'][item['category']] if w[0] == (c.AR.norm(g['letter']) if lang == 'ar' else g['letter'].lower())))
+            if answer and (not tie or g['tie'] or behind):
+                if g['tie']:
+                    out = [x for x in ids if x not in g['tie']['players']]
+                    if out:
+                        assert not c.answer(g, out[0], g['run'], i, idx, word, now + 1)['ok']
+                assert c.answer(g, who, g['run'], i, idx, word, now + 1)['right'], (k, item, word)
+                late = c.answer(g, ids[0], g['run'], i, idx, word, now + 1)
+                assert not late['ok']  # somebody was first: nobody else scores
+                if not g['tie']:
+                    expect[who] += 1
+                winners.append(who)
         elif g['phase'] == 'draw':
             m = g['memory']
             d, j = c.memory.drawer(m), c.memory.judge(m)
@@ -72,7 +80,7 @@ def play(n, lang, seen=None, rng=None, tie=False, answer=True):
             if m['phase'] == 'recall':
                 with pytest.raises(c.GameError):
                     c.draw(g, d, 'mark', now, index=0, value=True)  # nobody grades themselves
-                got = 5 if tie else rng.randrange(10)
+                got = (0 if expect[d] else 9) if tie else rng.randrange(10)
                 for i in range(9):
                     c.draw(g, j, 'mark', now, index=i, value=i < got)
                 c.draw(g, j, 'lock', now)
@@ -82,7 +90,7 @@ def play(n, lang, seen=None, rng=None, tie=False, answer=True):
         c.settle(g, now)
     assert g['phase'] == 'final'
     assert g['scores'] == expect
-    assert asked == [10, 0, 15, 15, 10]
+    assert asked == [20, 0, 15, 15, 10]
     assert turns == [(ids[i - 1], ids[i]) for i in range(n)]  # 1 grades 2, 2 grades 3, last grades 1
     for r in range(5):
         assert set(g['rounds'][r]['points']) == set(ids)

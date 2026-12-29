@@ -79,7 +79,9 @@ export function useCup(code, t) {
     const connect = () => {
       try { socket = new WebSocket(`${BACKEND_URL.replace(/^http/, 'ws')}/api/cup/rooms/${code}/live`); } catch { return; }
       socket.onopen = () => socket.send(JSON.stringify({authorization: auth}));
-      socket.onmessage = e => { try { if (JSON.parse(e.data).type === 'refresh') refresh(); } catch { /* ignore */ } };
+      socket.onmessage = e => { try { const m = JSON.parse(e.data);
+        if (m.type === 'refresh') refresh();
+        else if (m.type === 'places') setGame(g => (g?.phase === 'race' && g.run === m.run ? {...g, places: m.places} : g)); } catch { /* ignore */ } };
       socket.onclose = () => { if (!stopped) retry = setTimeout(connect, 2000); };
     };
     connect();

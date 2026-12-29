@@ -3,19 +3,15 @@ import {useNavigate, useParams} from 'react-router-dom';
 import RoomCodeInput from '../plotTwist/RoomCodeInput';
 import RoomQR from '../plotTwist/RoomQR';
 import {normalizeCode, validRoomCode} from '../plotTwist/roomCode';
-import AppErrorBoundary from '../AppErrorBoundary';
 import {PixelFrame} from '../clockRace/PixelFrame';
 import {PLAYER_COLORS} from '../clockRace/Dials';
 import Face from '../clockRace/Face';
-import {TASK_VIEWS, stroopPrompt} from '../clockRace/Tasks';
-import {picturePrompt} from '../clockRace/PictureTasks';
-import {iqPrompt} from '../clockRace/IqTasks';
 import {preloadFrom} from '../clockRace/preload';
-import {TEXT as RACE_TEXT} from '../clockRace/text';
 import {ARCADE_VARS, accentVars} from '../clockRace/theme';
 import {TEXT} from './text';
 import {Confetti, Television, Trophy} from './Art';
 import MemoryRound from './MemoryRound';
+import RaceRound from './RaceRound';
 import {adminKey, request, saveSeat, useCup} from './useCup';
 import '../clockRace/clockRace.css';
 import '../clockRace/arcade.css';
@@ -38,11 +34,11 @@ function Go({children, ...rest}) {
 }
 
 // Names and totals, always on screen. A point flies up beside the name that earned it.
-const Scores = memo(function Scores({players, points, me, tie, stamp}) {
+const Scores = memo(function Scores({players, points, me, tie, stamp, places, total}) {
   const cols = players.length <= 3 ? 1 : players.length <= 8 ? 2 : 3;
   return <ol className={`cr-score cup-score is-c${cols}`}>{players.map(p => <li key={p.id} className={`cr-score-row ${p.id === me ? 'is-me' : ''} ${p.here ? '' : 'is-out'} ${tie?.players.includes(p.id) ? 'is-winner' : ''}`}>
     <span className="cr-score-name" dir="auto">{p.name}</span>
-    <span className="cr-score-num" dir="ltr"><b key={p.score} className="cr-score-done">{p.score}</b></span>
+    <span className="cr-score-num" dir="ltr">{places ? <><b key={places[p.id]} className="cr-score-done">{places[p.id] || 0}</b>/{total}</> : <b key={p.score} className="cr-score-done">{p.score}</b>}</span>
     {points[p.id] > 0 && <em key={stamp} className="cup-plus" dir="ltr">+{points[p.id]}</em>}
   </li>)}</ol>;
 });
@@ -152,8 +148,7 @@ export default function Cup({onContinue}) {
   const [codeError, setCodeError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [tapped, setTapped] = useState(null); // {key, right}: this phone's answer in لحّق
-  const nickRef = useRef(null), codeRef = useRef(null), wordRef = useRef(null), sent = useRef(null);
+  const nickRef = useRef(null), codeRef = useRef(null);
   const langRef = useRef(picked);
   const tNow = TEXT[langRef.current];
   const {seat, setSeat, game, accept, refresh, send, error, setError, offset} = useCup(code, tNow);
@@ -188,8 +183,8 @@ export default function Cup({onContinue}) {
     hold(); document.addEventListener('visibilitychange', hold);
     return () => { gone = true; document.removeEventListener('visibilitychange', hold); lock?.release?.().catch?.(() => {}); };
   }, [playing]);
-  const tasks = game?.tasks, taskAt = game?.phase === 'intro' ? 0 : game?.index || 0;
-  useEffect(() => { if (tasks) preloadFrom(tasks, taskAt); }, [tasks?.length, taskAt, game?.run]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tasks = game?.phase === 'intro' ? game.tasks : null;
+  useEffect(() => { if (tasks) preloadFrom(tasks, 0); }, [tasks?.length, game?.run]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exit = () => { if (onContinue) onContinue(); else navigate('/#mini-games'); };
   const act = async (action, extra) => {
@@ -314,43 +309,17 @@ export default function Cup({onContinue}) {
       <p className="cup-tied" dir="auto">{game.players.filter(p => game.tie.players.includes(p.id)).map(p => <b key={p.id}>{p.name}</b>)}</p><p className="cup-line">{t.tieBody}</p></div>;
   } else if (game.phase === 'draw') {
     body = <MemoryRound game={game} t={t} send={send} offset={offset} onError={setNotice} refresh={refresh} Go={Go}/>;
+  } else if (game.phase === 'race') {
+    body = <RaceRound key={game.run} game={{...game, measure}} t={t} lang={lang} send={send} refresh={refresh} onError={setNotice}/>;
   } else {
     const reveal = game.phase === 'reveal', key = `${game.run}:${game.round}:${game.index}`;
     const watching = game.tie && !game.tie.players.includes(me);
-    const count = game.tie ? null : <span className="cr-count" dir="ltr">{game.index + 1}/{game.total}</span>;
-    let question, extra = null;
+    const count = game.tie || game.kind === 'race' ? null : <span className="cr-count" dir="ltr">{game.index + 1}/{game.total}</span>;
+    let question;
     if (game.kind === 'race') {
-      const task = game.task, View = TASK_VIEWS[task.type], rt = RACE_TEXT[lang];
-      const mine = tapped?.key === key ? tapped.right : game.mine;
-      const pick = value => {
-        if (reveal || sent.current === key || game.mine != null) return false;
-        sent.current = key;
-        send('/answer', {run: game.run, round: game.round, index: game.index, answer: value})
-          .then(r => { if (r.ok) setTapped({key, right: r.right}); else setNotice(t.late); })
-          .catch(e => { sent.current = null; setNotice(e.message); });
-        return true;
-      };
-      const word = async value => {
-        try {
-          const r = await send('/answer', {run: game.run, round: game.round, index: game.index, answer: value});
-          if (r.right) setTapped({key, right: true}); else if (r.reason === 'try_again') setNotice(t.retry);
-        } catch (e) { setNotice(e.message); }
-      };
-      const prompt = task.type === 'photo' ? null : task.type === 'stroop' ? stroopPrompt(task, rt, lang) : task.type === 'geo' ? rt.geo[task.variant] : task.type === 'avoid' ? rt.avoid(task)
-        : task.type === 'iq' ? iqPrompt(task, rt) : ['belong', 'older', 'compare', 'which'].includes(task.type) ? picturePrompt(task, lang)
-          : task.type === 'animal' ? rt.animal(lang === 'ar' ? task.target[1] : task.target[2]) : rt.prompts[task.type];
-      const answered = mine != null;
-      question = <div className={`cr-play cup-race ${answered || reveal ? 'is-shut' : ''}`} key={key} style={accentVars(game.index)}>
-        {prompt && <h2 className="cr-prompt" dir="auto">{prompt}</h2>}
-        <div className="cr-task-body"><AppErrorBoundary compact resetKey={key}><View task={task} t={rt} lang={lang} onPick={pick} onWord={word} inputRef={wordRef} roster={[]} players={game.players} me={me} index={game.index}/></AppErrorBoundary></div>
-      </div>;
-      const right = reveal ? game.players.filter(p => game.answers[p.id]) : [];
-      if (answered || reveal) extra = <div className="cup-verdict is-over" role="status">
-        <div className={mine ? 'cup-happy' : 'cup-sad'}><Face mood={mine ? 'smile' : 'sad'} color={mine ? 2 : 0}/></div>
-        <h2 className={mine ? 'cup-win' : 'cup-none'}>{mine ? t.raceRight : mine === false ? t.raceWrong : t.raceNone}</h2>
-        {reveal ? right.length ? <><p className="cup-note">{t.rightOnes}</p><p className="cup-tied">{right.map(p => <b key={p.id} dir="auto">{p.name}</b>)}</p></> : <p className="cup-line">{t.nobody}</p>
-          : <p className="cup-line">{t.answered(game.answered.length, game.players.length)}</p>}
-      </div>;
+      const w = game.winner && game.players.find(p => p.id === game.winner.id);
+      question = <div className="cup-panel cup-race-end" role="status">{w ? <><Trophy/><h2 className="cup-win" dir="auto">{w.id === me ? t.raceYou : t.raceFirst(w.name)}</h2><p className="cup-answer" dir="ltr">+{game.points[w.id]}</p></>
+        : <><div className="cup-sad"><Face mood="sad" color={0}/></div><h2 className="cup-none">{t.nobody}</h2></>}</div>;
     } else {
       const it = game.item;
       question = <div className={`cr-play cup-typed is-${game.kind}`} style={accentVars(game.index)}>
@@ -366,13 +335,13 @@ export default function Cup({onContinue}) {
     body = <>
       <div className="cr-open-head"><div className="cr-task-head">{count}<span className="cup-round-name" dir="auto">{game.tie ? t.tieTitle : roundName}</span></div></div>
       {reveal ? <div className="cup-clock is-off"/> : <Clock from={game.asked_at} until={game.until} offset={offset}/>}
-      <div className={`cr-open-body ${reveal ? 'is-reveal' : ''}`} ref={measure}>{question}{extra}</div>
+      <div className={`cr-open-body ${reveal ? 'is-reveal' : ''}`} ref={measure}>{question}</div>
     </>;
   }
   return shell(`cr-race cup-play is-${game.phase} ${typed ? 'is-typed' : ''} ${canSkip ? 'has-foot' : ''}`, <>
     <header className="cr-top"><button type="button" className="cr-square-btn is-small" onClick={exit} aria-label={t.back}><Arrow dir={t.dir}/></button>
-      {!['standings'].includes(game.phase) && <Scores players={game.players} points={game.points} me={me} tie={game.tie} stamp={`${game.round}:${game.index}`}/>}</header>
-    <section className={`cr-stage cr-open cup-stage ${game.kind === 'race' && game.task ? `cr-stage-${game.task.type}` : ''}`}>{body}</section>
+      {!['standings'].includes(game.phase) && <Scores players={game.players} points={game.points} me={me} tie={game.tie} places={game.phase === 'race' ? game.places : null} total={game.total} stamp={`${game.round}:${game.index}`}/>}</header>
+    <section className={`cr-stage cr-open cup-stage`}>{body}</section>
     {skipButton}
   </>);
 }

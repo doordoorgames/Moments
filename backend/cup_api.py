@@ -49,6 +49,7 @@ class Answer(BaseModel):
     round: int = Field(ge=0, le=4)
     index: int = Field(ge=0, le=60)
     answer: Any = None
+    epoch: int = Field(default=0, ge=0)
 
 
 class Action(BaseModel):
@@ -103,9 +104,9 @@ def router(db, query):
             for ws in list(sockets[code]):
                 asyncio.ensure_future(notify(ws))  # never hold the room's lock for a slow phone
 
-    async def notify(ws):
+    async def notify(ws, message=None):
         try:
-            await asyncio.wait_for(ws.send_json({'type': 'refresh'}), timeout=2)
+            await asyncio.wait_for(ws.send_json(message or {'type': 'refresh'}), timeout=2)
         except Exception:
             pass
 
@@ -258,7 +259,10 @@ def router(db, query):
             for attempt in range(6):
                 g, old = await load(code)
                 me = auth(g, code, authorization)
-                r = engine.answer(g, me['id'], body.run, body.round, body.index, body.answer, time.time(), at)
+                if g['phase'] == 'race':
+                    r = engine.race_answer(g, me['id'], body.run, body.index, body.epoch, body.answer, time.time())
+                else:
+                    r = engine.answer(g, me['id'], body.run, body.round, body.index, body.answer, time.time(), at)
                 try:
                     if r['changed']:
                         await save(code, g, old, not r.get('quiet'))
@@ -267,6 +271,10 @@ def router(db, query):
                     if attempt == 5:
                         raise
                     await asyncio.sleep(0.05 * (attempt + 1))
+        if r.get('quiet') and g['phase'] == 'race':  # only the numbers on top move: no need to read the whole room again
+            news = {'type': 'places', 'run': g['run'], 'places': engine.race_places(g)}
+            for ws in list(sockets[code]):
+                asyncio.ensure_future(notify(ws, news))
         out = {k: v for k, v in r.items() if k not in ('changed', 'quiet')}
         out['state'] = show(g, code, me['id'])
         return out

@@ -41,9 +41,9 @@ def test_round_shape(seed):
     assert kinds.count('price') == 2
     assert kinds.count('alphabet') == 1
     assert kinds.count('word') in (1, 2)
-    assert 'animal' not in kinds                                    # "tap the tiger" is retired
+    assert not set(kinds) & {'animal', 'shadow'}                    # "tap the tiger" and the turned shadows are retired
     # the lonely sock moved to the extra pool to make room for tap-the-wrong-word and the IQ puzzle
-    for k in ('odd', 'stroop', 'geo', 'memory', 'avoid', 'alphabet', 'shadow', 'tile',
+    for k in ('odd', 'stroop', 'geo', 'memory', 'avoid', 'alphabet', 'tile',
               'belong', 'older', 'compare', 'which', 'photo', 'wrongword', 'iq'):
         assert k in kinds, (k, kinds)                               # every question type still comes up
     for i in range(20):                                             # a type never returns within 3 tasks

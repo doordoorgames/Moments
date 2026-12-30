@@ -11,7 +11,7 @@ const ar = {
   start: 'ابدأ الكأس', needTwo: 'ننتظر لاعب ثاني', waitHost: n => `ننتظر ${n} يبدأ الكأس`,
   round: (n, of) => `الجولة ${n} من ${of}`, points: 'النقاط',
   rounds: {
-    race: ['لحّق', '٢٠ سؤال، وكل واحد بسرعته. أول واحد يخلصهم ياخذ ١٠ نقاط، والباقي صفر.'],
+    race: ['لحّق', '١٠ أسئلة، وكل واحد بسرعته. أول واحد يخلصهم ياخذ ١٠ نقاط، والباقي صفر.'],
     memory: ['TikTok Memory', 'ارسم ٩ كلمات وتذكرهم بصوت عالي. كل كلمة بنقطة.'],
     tv: ['Letter TV', 'كلمة تبدأ بحرف وتنتهي بحرف. أول جواب صح ياخذ النقطة.'],
     letter: ['Letter Challenge', 'حرف واحد للجولة كلها. أول جواب صح ياخذ النقطة.'],
@@ -47,7 +47,7 @@ const en = {
   start: 'START', needTwo: 'Waiting for one more player', waitHost: n => `Waiting for ${n} to start`,
   round: (n, of) => `Round ${n} of ${of}`, points: 'Points',
   rounds: {
-    race: ['Clock Race', '20 questions at your own speed. First to finish takes 10 points, everyone else gets zero.'],
+    race: ['Clock Race', '10 questions at your own speed. First to finish takes 10 points, everyone else gets zero.'],
     memory: ['TikTok Memory', 'Draw 9 words, then say them back out loud. A point for each one.'],
     tv: ['Letter TV', 'A word that starts with one letter and ends with the other. First right answer takes the point.'],
     letter: ['Letter Challenge', 'One letter for the whole round. First right answer takes the point.'],

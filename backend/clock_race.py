@@ -45,14 +45,16 @@ RESET_DELAY = 1.6  # the heartbreak screen holds the player this long before tas
 GRACE = 0.25     # network slack on the server-side waits
 NAME_MAX = 24
 # 20 tasks = 7 picture comparisons + 13 of the original challenges (boss included, vote when 3+ people).
-# Every question type still comes up each round; the bank itself is unchanged.
+# Every question type but the RETIRED_TYPES still comes up each round; the bank itself is unchanged.
 PICTURE_MIX = {'belong': 1, 'older': 1, 'compare': 1, 'price': 2, 'which': 1, 'photo': 1}
 # "Tap the tiger" (type 'animal') is out of the rotation: too obvious. Its pictures stay in the studio.
 # 'wrongword' (tap the incorrect word) and 'iq' (visual reasoning) come up once a round each; the lonely sock
 # moved to EXTRA_POOL to make room (it still comes up in some rounds, just not every one).
 ORDINARY_MIX = {'odd': 1, 'stroop': 1, 'geo': 1, 'memory': 1, 'avoid': 1,
                 'alphabet': 1, 'shadow': 1, 'tile': 1, 'wrongword': 1, 'iq': 1}
-RETIRED_TYPES = ('animal',)
+# 'shadow' (أي ظل لهذي القطعة؟ / Which shadow is this toy's?) is out too: like the 'rotate' puzzle below, it asks
+# players to turn a block shape in their head. The Dordor Cup draws from these rounds, so it is hidden there as well.
+RETIRED_TYPES = ('animal', 'shadow')
 # Visual IQ kinds hidden from every round; their puzzles stay in the studio. 'rotate' (أي واحد نفس الشكل بعد
 # تدويره؟ / Which is the same shape, only turned?) confused players in testing. Take a kind out of here to bring it back.
 HIDDEN_IQ_KINDS = ('rotate',)

@@ -1,6 +1,6 @@
 """Dordor Cup: one tournament made of five games that already exist.
 
-  1  لحّق             a race through the same 20 questions at your own pace: first to finish takes 10 points
+  1  لحّق             a race through the same 10 questions at your own pace: first to finish takes 10 points
   2  TikTok Memory     9 drawings each, graded by the player before you (tiktok_memory.py runs it)
   3  Letter TV        15 start-and-end letter pairs, first valid answer wins the point
   4  Letter Challenge 15 categories, one letter for the whole round, first valid answer wins
@@ -31,7 +31,7 @@ VERSION = 2  # 2: round 1 is a race
 LANGS = ('ar', 'en')
 MAX_PLAYERS = 12
 NAME_MAX = 16
-ROUNDS = (('race', 20), ('memory', 9), ('tv', 15), ('letter', 15), ('emoji', 10))
+ROUNDS = (('race', 10), ('memory', 9), ('tv', 15), ('letter', 15), ('emoji', 10))
 KINDS = [k for k, _ in ROUNDS]
 INTRO = 6.0
 ASK = 10.0

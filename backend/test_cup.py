@@ -42,7 +42,7 @@ def play(n, lang, seen=None, rng=None, tie=False, answer=True):
                     assert not c.race_answer(g, i, g['run'], before['done'], before['epoch'], race.solve(item, []), now)['ok']
             assert g['winner']['id'] == i
             expect[i] += 10
-            assert not any(c.race_answer(g, x, g['run'], 19, 0, 0, now)['ok'] for x in ids)
+            assert not any(c.race_answer(g, x, g['run'], 9, 0, 0, now)['ok'] for x in ids)
             continue
         if g['phase'] == 'ask':
             item = c._item(g)
@@ -90,7 +90,7 @@ def play(n, lang, seen=None, rng=None, tie=False, answer=True):
         c.settle(g, now)
     assert g['phase'] == 'final'
     assert g['scores'] == expect
-    assert asked == [20, 0, 15, 15, 10]
+    assert asked == [10, 0, 15, 15, 10]
     assert turns == [(ids[i - 1], ids[i]) for i in range(n)]  # 1 grades 2, 2 grades 3, last grades 1
     for r in range(5):
         assert set(g['rounds'][r]['points']) == set(ids)
@@ -112,6 +112,14 @@ def test_tie_goes_to_sudden_death(lang):
     g, _ = play(3, lang, tie=True)
     assert g['tie'] and g['champion'] == g['tie']['winner']
     assert len(set(g['scores'].values())) == 1  # the riddle decides the winner, not the score
+
+
+@pytest.mark.parametrize('lang', ['ar', 'en'])
+def test_race_has_ten_questions_and_no_turned_shapes(lang):
+    for _ in range(150):
+        tasks = c.pick_race(lang, {}, dict(c.ROUNDS)['race'])
+        assert len(tasks) == 10 and len({t['type'] for t in tasks}) == 10  # ten different challenges
+        assert not [t for t in tasks if t['type'] == 'shadow' or t.get('kind') == 'rotate']
 
 
 @pytest.mark.parametrize('lang', ['ar', 'en'])

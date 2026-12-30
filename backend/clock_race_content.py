@@ -60,7 +60,7 @@ GENERATED_TYPES = {
     'sock': 'Lonely sock (generated)',
     'memory': 'Letter memory grid (generated)',
     'avoid': "Don't tap (generated buttons)",
-    'shadow': 'Shadow match (generated)',
+    'shadow': 'Shadow match (hidden from every round)',
     'alphabet': 'Which letter comes later (generated)',
     'word': 'Word Rush (dictionary checked)',
     'boss': 'Final boss (generated faces)',
